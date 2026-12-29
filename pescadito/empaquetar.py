@@ -11,7 +11,7 @@ shutil.copytree('assets/textures/blocks', os.path.join(out, 'textures', 'blocks'
 shutil.copy('assets/textures/terrain_texture.json', os.path.join(out, 'textures'))
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Codigo de cielo y terreno: Pescadito.\nTexturas de minerales y herramientas de compilacion: Newb X Legacy de devendrn (MIT).\n')
-v = [2, 3, 0]
+v = [2, 4, 0]
 json.dump({
   'format_version': 2,
   'header': {'name': 'Newb x Pescadito', 'description': 'Cielo rosa, minerales que brillan, ligero. MB Loader.',

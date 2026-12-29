@@ -73,7 +73,7 @@ void main() {
     ray = smoothstep(0.05, 0.90, ray)*max(dusk, 0.8*day)*facing*sky*(1.0 - rain);
 
     // sol directo: solo donde llega casi toda la luz del cielo
-    float direct = smoothstep(0.76, 0.94, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);
+    float direct = smoothstep(0.68, 0.96, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
@@ -93,6 +93,11 @@ void main() {
     #endif
 
     #ifndef SEASONS
+      // esquinas mas profundas (solo bloques sin tinte, nunca el agua)
+      bool plain = abs(a_color0.r - a_color0.g) + abs(a_color0.g - a_color0.b) < 0.001;
+      if (plain && water < 0.5) {
+        color.rgb *= mix(1.0, a_color0.g, 0.35);
+      }
       color.rgb *= light;
     #endif
 

@@ -61,6 +61,10 @@ void main() {
     #endif
   #endif
 
+  // caras de arriba reciben luz azulada del cielo; los lados, rebote calido
+  if (water < 0.9) {
+    diffuse.rgb *= mix(vec3(1.0,1.0,1.0), mix(vec3(1.04,0.97,0.92), vec3(0.96,1.01,1.09), max(n.y, 0.0)), day);
+  }
   diffuse.rgb += emit;
   #ifndef SEASONS
     // llamas y bloques luminosos: resaltan sus pixeles calidos y claros
@@ -72,12 +76,18 @@ void main() {
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   // contraste suave sin quemar blancos
-  diffuse.rgb = 1.2*diffuse.rgb/(1.0 + 0.25*diffuse.rgb);
+  if (water > 0.9) {
+    diffuse.rgb = 1.2*diffuse.rgb/(1.0 + 0.25*diffuse.rgb);
+  } else {
+    // curva de tono: conserva el detalle en zonas muy iluminadas
+    vec3 lin = 1.5*diffuse.rgb*diffuse.rgb;
+    diffuse.rgb = sqrt(lin*(vec3_splat(1.0) + lin/6.25)/(vec3_splat(1.0) + lin));
+  }
   // tono calido y color mas vivo de dia
   float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));
   diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + (water > 0.9 ? 0.18 : 0.30)*day);
   vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
-  diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.35)*day);
+  diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.22)*day);
   diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.06,1.02,0.90), day);
 
   gl_FragColor = diffuse;
