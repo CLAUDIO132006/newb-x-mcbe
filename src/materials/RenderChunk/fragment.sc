@@ -21,7 +21,12 @@ void main() {
   #endif
 
   // minerales: las texturas marcan el brillo con alpha 252 o 253
-  vec4 mark = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
+  // en agua y cristal no hay minerales ni llamas: se ahorra una lectura
+  #ifdef TRANSPARENT
+    vec4 mark = vec4(0.0, 0.0, 0.0, 0.0);
+  #else
+    vec4 mark = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
+  #endif
   float glow = (mark.a > 0.988 && mark.a < 0.993) ? (mark.a > 0.989 ? 0.6 : 1.3) : 0.0;
   vec3 emit = glow*mark.rgb*mark.rgb;
 
@@ -79,7 +84,7 @@ void main() {
     float hot = smoothstep(0.70, 0.95, mark.r)*smoothstep(0.15, 0.45, mark.r - mark.b);
     diffuse.rgb += (water > 0.9 ? 0.0 : 0.7*v_extra.z*hot)*mark.rgb;
   #endif
-  diffuse.rgb += v_extra.a*mix(vec3(0.34,0.22,0.08), vec3(0.32,0.16,0.14), dusk);
+  diffuse.rgb += v_extra.a*mix(vec3(0.46,0.32,0.13), vec3(0.46,0.22,0.17), dusk);
   diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 

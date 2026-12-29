@@ -81,9 +81,12 @@ void main() {
     // rayos de sol simulados (amanecer y atardecer)
     vec3 gPos = worldPos + CameraPosition.xyz;
     float q = gPos.x*sun.y - gPos.y*sun.x;
-    float ray = sin(q*1.3 + gPos.z*0.9)*sin(q*0.7 - gPos.z*1.7);
+    float ray = 0.5 + 0.3*sin(q*0.55 + gPos.z*0.35) + 0.2*sin(q*1.25 - gPos.z*0.60);
     float facing = 0.45 + 0.55*max(dot(-toEye, sun), 0.0);
-    ray = smoothstep(0.05, 0.90, ray)*max(dusk, 0.8*day)*facing*sky*(1.0 - rain);
+    // mas intenso a lo lejos y mirando al sol, como polvo en el aire
+    float air = 0.45 + 0.55*smoothstep(3.0, 40.0, dist);
+    float toSun = max(dot(-toEye, sun), 0.0);
+    ray = (smoothstep(0.35, 0.95, ray)*facing + 0.45*toSun*toSun*toSun)*air*max(dusk, 0.85*day)*sky*(1.0 - rain);
 
     // sol directo: solo donde llega casi toda la luz del cielo
     float direct = smoothstep(0.68, 0.96, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);

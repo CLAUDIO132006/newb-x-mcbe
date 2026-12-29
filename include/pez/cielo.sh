@@ -47,3 +47,18 @@ vec3 pezNight(vec3 dir, vec3 sun, float rain, float t) {
   col += vec3(0.9,0.95,1.0)*star*smoothstep(0.0, 0.1, k)*smoothstep(0.45, 0.25, k);
   return col*night;
 }
+
+// rayos que salen del sol; los bloques los tapan porque van en el cielo
+vec3 pezRays(vec3 dir, vec3 sun, float rain, float drift) {
+  float d = dot(dir, sun);
+  float show = smoothstep(-0.10, 0.10, sun.y)*(1.0 - rain);
+  if (d <= 0.0 || show <= 0.0) {
+    return vec3(0.0, 0.0, 0.0);
+  }
+  float a = atan2(dot(dir.xy, vec2(-sun.y, sun.x)), dir.z);
+  float r = (0.60 + 0.40*sin(a*7.0 + drift*0.19635))*(0.60 + 0.40*sin(a*17.0 - drift*0.3927));
+  float d2 = d*d;
+  float fall = d2*d2*d;
+  vec3 tint = mix(vec3(1.00,0.80,0.45), vec3(1.00,0.48,0.40), pezDusk(sun));
+  return tint*show*fall*(0.10 + 0.80*r*r);
+}
