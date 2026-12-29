@@ -85,7 +85,13 @@ void main() {
     float hot = smoothstep(0.70, 0.95, mark.r)*smoothstep(0.15, 0.45, mark.r - mark.b);
     diffuse.rgb += (water > 0.9 ? 0.0 : 0.7*v_extra.z*hot)*mark.rgb;
   #endif
-  diffuse.rgb += v_extra.a*mix(vec3(0.46,0.32,0.13), vec3(0.46,0.22,0.17), dusk);
+  // franjas de sol en el suelo, siguiendo la direccion en que viaja el sol
+  if (water < 0.5 && v_extra.a > 0.01) {
+    float z = v_refl.y + 0.6*sin(v_refl.x*0.19635);
+    float band = 0.5 + 0.32*sin(z*0.98175) + 0.18*sin(z*2.15984 + v_refl.x*0.3927);
+    band = smoothstep(0.52, 0.88, band)*v_extra.a*smoothstep(0.3, 0.9, n.y);
+    diffuse.rgb += band*mix(vec3(0.34,0.23,0.08), vec3(0.34,0.14,0.10), dusk)*(0.35 + diffuse.rgb);
+  }
   diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
   // reflejo del sol y sus rayos en el agua (direccion en espejo)
   #ifdef TRANSPARENT

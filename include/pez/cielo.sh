@@ -52,7 +52,7 @@ vec3 pezNight(vec3 dir, vec3 sun, float rain, float t) {
 vec3 pezRays(vec3 dir, vec3 sun, float rain, float drift) {
   float d = dot(dir, sun);
   float show = smoothstep(-0.10, 0.10, sun.y)*(1.0 - rain);
-  if (d <= 0.6 || show <= 0.0) {  // lejos del sol no se calcula nada
+  if (d <= 0.7 || show <= 0.0) {  // lejos del sol no se calcula nada
     return vec3(0.0, 0.0, 0.0);
   }
   float a = atan2(dot(dir.xy, vec2(-sun.y, sun.x)), dir.z);

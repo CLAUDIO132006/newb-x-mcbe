@@ -72,21 +72,18 @@ void main() {
     amb *= 1.0 - 0.35*rain;
     vec3 base = nether ? vec3(0.62,0.48,0.44) : vec3(0.16,0.16,0.19);
     vec3 light = mix(base, amb, sky);
+    // sombra bajo arboles y techos abiertos, mas oscura de dia
+    float shade = smoothstep(0.25, 0.55, uv1.y)*(1.0 - smoothstep(0.80, 0.97, uv1.y));
+    light *= 1.0 - 0.36*shade*max(day, dusk);
     // antorchas y bloques de luz: borde naranja, centro dorado, leve parpadeo
     float tm = ViewPositionAndTime.w;
     float flicker = 1.0 + 0.035*sin(tm*7.0)*sin(tm*4.3);
     vec3 torchCol = mix(vec3(1.15,0.46,0.14), vec3(1.45,1.00,0.56), torch);
     light += torchCol*(torch + 0.6*torch*torch*torch)*flicker*(1.0 - 0.75*sky*day);
 
-    // rayos de sol simulados (amanecer y atardecer)
     vec3 gPos = worldPos + CameraPosition.xyz;
-    float q = gPos.x*sun.y - gPos.y*sun.x;
-    float ray = 0.5 + 0.3*sin(q*0.55 + gPos.z*0.35) + 0.2*sin(q*1.25 - gPos.z*0.60);
-    float facing = 0.45 + 0.55*max(dot(-toEye, sun), 0.0);
-    // mas intenso a lo lejos y mirando al sol, como polvo en el aire
-    float air = 0.45 + 0.55*smoothstep(3.0, 40.0, dist);
-    float toSun = max(dot(-toEye, sun), 0.0);
-    ray = (smoothstep(0.35, 0.95, ray)*facing + 0.45*toSun*toSun*toSun)*air*max(dusk, 0.85*day)*sky*(1.0 - rain);
+    // fuerza de los rayos en el suelo: solo al aire libre
+    float ray = max(dusk, day)*smoothstep(0.55, 0.92, uv1.y)*(1.0 - rain)*((under || nether) ? 0.0 : 1.0);
 
     // sol directo: solo donde llega casi toda la luz del cielo
     float direct = smoothstep(0.68, 0.96, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);
@@ -98,7 +95,7 @@ void main() {
 
     // imitacion de luz por ventanas: zonas interiores cercanas a una abertura
     float opening = smoothstep(0.50, 0.82, uv1.y)*(1.0 - smoothstep(0.90, 0.96, uv1.y));
-    direct += 0.45*opening*day*(1.0 - rain)*((under || nether) ? 0.0 : 1.0);
+    direct += 0.18*opening*day*(1.0 - rain)*((under || nether) ? 0.0 : 1.0);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
@@ -139,6 +136,11 @@ void main() {
                            : mix(vec3(0.48,0.66,0.98), vec3(0.94,1.04,1.10), sky);
       }
     #endif
+
+    // coordenadas para los rayos (se repiten cada 32 bloques)
+    if (water < 0.5) {
+      refl = vec4(worldPos.x + mod(CameraPosition.x, 32.0), worldPos.z + mod(CameraPosition.z, 32.0), 0.0, 0.0);
+    }
 
     v_color0 = color;
     v_color1 = a_color0;
