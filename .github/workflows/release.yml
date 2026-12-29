@@ -1,0 +1,21 @@
+name: release
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.14'
+    - run: pip install -r requirements.txt
+    - run: |
+        ./build.sh setup
+        ./build.sh pack -p android -v 1
+        cp build/*.mcpack Pescadito.mcpack
+    - run: gh release create pescadito-${{ github.run_number }} Pescadito.mcpack --title "Newb x Pescadito" --notes "Basado en Newb X Legacy de devendrn (https://github.com/devendrn/newb-x-mcbe)." --target ${{ github.sha }}
+      env:
+        GH_TOKEN: ${{ github.token }}
