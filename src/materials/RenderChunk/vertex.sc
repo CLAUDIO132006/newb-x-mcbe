@@ -92,6 +92,10 @@ void main() {
     float through = max(dot(-toEye, sun), 0.0);
     light += vec3(0.30,0.26,0.08)*leaf*through*through*day*sky*(1.0 - rain);
 
+    // imitacion de luz por ventanas: zonas interiores cercanas a una abertura
+    float opening = smoothstep(0.50, 0.82, uv1.y)*(1.0 - smoothstep(0.90, 0.96, uv1.y));
+    direct += 0.45*opening*day*(1.0 - rain)*((under || nether) ? 0.0 : 1.0);
+
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
     vec3 fogCol = (under || nether) ? FogColor.rgb : pezSky(vec3(-toEye.x, 0.0, -toEye.z), sun, rain);
