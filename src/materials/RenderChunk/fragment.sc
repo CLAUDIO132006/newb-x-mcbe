@@ -31,10 +31,14 @@ void main() {
     n = -n;
   }
   vec3 sun = vec3(v_lightmapUV, 0.0);
-  float facing = 0.15 + 0.85*max(dot(n, sun), 0.0);
-  float dusk = 1.0 - smoothstep(0.05, 0.45, abs(sun.y));
-  float day = smoothstep(-0.25, 0.30, sun.y);
+  // de noche alumbra la luna, al lado contrario del sol
+  float has = step(0.5, dot(sun, sun));
+  vec3 lamp = sun.y < -0.05 ? -sun : sun;
+  float facing = 0.15 + 0.85*max(dot(n, lamp), 0.0);
+  float dusk = has*(1.0 - smoothstep(0.05, 0.45, abs(sun.y)));
+  float day = has*smoothstep(-0.25, 0.30, sun.y);
   vec3 sunCol = mix(vec3(1.25,0.94,0.56), vec3(0.95,0.45,0.42), dusk);
+  sunCol = mix(sunCol, vec3(0.10,0.17,0.38), has*(1.0 - smoothstep(-0.30, 0.0, sun.y)));
 
   float water = 0.0;
   #ifdef SEASONS
@@ -58,6 +62,11 @@ void main() {
   #endif
 
   diffuse.rgb += emit;
+  #ifndef SEASONS
+    // llamas y bloques luminosos: resaltan sus pixeles calidos y claros
+    float hot = smoothstep(0.70, 0.95, mark.r)*smoothstep(0.15, 0.45, mark.r - mark.b);
+    diffuse.rgb += (water > 0.9 ? 0.0 : 0.7*v_extra.z*hot)*mark.rgb;
+  #endif
   diffuse.rgb += v_extra.a*mix(vec3(0.34,0.22,0.08), vec3(0.32,0.16,0.14), dusk);
   diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);

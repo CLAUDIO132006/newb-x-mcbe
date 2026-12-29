@@ -54,12 +54,16 @@ void main() {
     // luz: cielo + antorchas
     float sky = uv1.y*uv1.y;
     float torch = uv1.x*uv1.x;
-    vec3 amb = mix(vec3(0.30,0.36,0.58), vec3(0.64,0.69,0.84), day);
+    vec3 amb = mix(vec3(0.19,0.26,0.50), vec3(0.64,0.69,0.84), day);
     amb = mix(amb, vec3(1.12,0.76,0.76), dusk);
     amb *= 1.0 - 0.35*rain;
     vec3 base = nether ? vec3(0.62,0.48,0.44) : vec3(0.16,0.16,0.19);
     vec3 light = mix(base, amb, sky);
-    light += vec3(1.25,0.72,0.36)*torch*(1.0 - 0.7*sky*day);
+    // antorchas y bloques de luz: borde naranja, centro dorado, leve parpadeo
+    float tm = ViewPositionAndTime.w;
+    float flicker = 1.0 + 0.035*sin(tm*7.0)*sin(tm*4.3);
+    vec3 torchCol = mix(vec3(1.15,0.46,0.14), vec3(1.45,1.00,0.56), torch);
+    light += torchCol*(torch + 0.6*torch*torch*torch)*flicker*(1.0 - 0.75*sky*day);
 
     // rayos de sol simulados (amanecer y atardecer)
     vec3 gPos = worldPos + CameraPosition.xyz;
@@ -69,7 +73,7 @@ void main() {
     ray = smoothstep(0.05, 0.90, ray)*max(dusk, 0.8*day)*facing*sky*(1.0 - rain);
 
     // sol directo: solo donde llega casi toda la luz del cielo
-    float direct = smoothstep(0.76, 0.94, uv1.y)*day*(1.0 - rain)*(under ? 0.0 : 1.0);
+    float direct = smoothstep(0.76, 0.94, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
@@ -103,7 +107,7 @@ void main() {
       v_extra = vec4(light, ray);
       v_color0.r = direct;
     #else
-      v_extra = vec4(water, direct, 0.0, ray);
+      v_extra = vec4(water, direct, smoothstep(0.80, 0.93, uv1.x), ray);
     #endif
   #endif
 
