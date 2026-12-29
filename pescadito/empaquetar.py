@@ -17,7 +17,7 @@ shutil.copy('assets/biomes_client.json', out)
 shutil.copy('assets/pack_icon.png', out)
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Codigo de cielo y terreno: Pescadito.\nMobs, objetos, sol, luna, lluvia, End, texturas y herramientas: Newb X Legacy de devendrn (MIT).\n')
-v = [2, 7, 0]
+v = [2, 8, 0]
 json.dump({
   'format_version': 2,
   'header': {'name': 'Newb x Pescadito', 'description': 'Cielo rosa, minerales que brillan, ligero. MB Loader.',

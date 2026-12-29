@@ -188,10 +188,10 @@
 /* Sun/Moon */
 #define NL_SUN_SIZE  1.0           // 0.3 tiny ~ 4.0 massive
 #define NL_MOON_SIZE 1.0           // 0.3 tiny ~ 4.0 massive
-#define NL_SUN_PATH_YAW    15.0 //
-#define NL_MOON_PATH_YAW   17.0 //
-#define NL_SUN_PATH_TILT   31.0 //
-#define NL_MOON_PATH_TILT -28.0 //
+#define NL_SUN_PATH_YAW    0.0 //
+#define NL_MOON_PATH_YAW   0.0 //
+#define NL_SUN_PATH_TILT   0.0 //
+#define NL_MOON_PATH_TILT 0.0 //
 #define NL_SUN_TILT        45.0 // 0.0 no tilt ~ 90.0 tilt of 90 degrees
 #define NL_MOON_TILT       45.0 // 0.0 no tilt ~ 90.0 tilt of 90 degrees
 

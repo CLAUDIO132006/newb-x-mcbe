@@ -2,7 +2,7 @@
 // timeOfDay: 0 = mediodia, 0.5 = medianoche
 vec3 pezSunDir(float tod) {
   float a = 6.2831853*tod;
-  return vec3(sin(a), cos(a), 0.0);
+  return vec3(-sin(a), cos(a), 0.0);
 }
 float pezDay(vec3 sun)  { return smoothstep(-0.25, 0.30, sun.y); }
 float pezDusk(vec3 sun) { return 1.0 - smoothstep(0.05, 0.45, abs(sun.y)); }

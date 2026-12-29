@@ -65,6 +65,14 @@ void main() {
   if (water < 0.9) {
     diffuse.rgb *= mix(vec3(1.0,1.0,1.0), mix(vec3(1.04,0.97,0.92), vec3(0.96,1.01,1.09), max(n.y, 0.0)), day);
   }
+  // sol bajo: la cara que lo mira se dora y la de atras queda en sombra
+  #ifndef SEASONS
+    if (water < 0.9) {
+      float low = dusk*smoothstep(0.0, 0.35, v_extra.y)*(1.0 - v_extra.z);
+      float toward = smoothstep(0.0, 0.7, dot(n, lamp));
+      diffuse.rgb *= mix(vec3(1.0,1.0,1.0), mix(vec3(0.52,0.52,0.66), vec3(1.30,1.08,0.84), toward), low);
+    }
+  #endif
   diffuse.rgb += emit;
   #ifndef SEASONS
     // llamas y bloques luminosos: resaltan sus pixeles calidos y claros
