@@ -50,5 +50,29 @@ vec3 pezClouds(vec3 col, vec3 dir, vec3 sun, float rain, float drift) {
   vec3 tone = mix(vec3(0.10,0.12,0.20), vec3(1.05,1.00,0.93), day);
   tone = mix(tone, vec3(1.05,0.62,0.66), pezDusk(sun));
   tone *= 1.0 - 0.45*rain;
-  return mix(col, tone, a*0.9);
+  // volumen: el lado que mira al sol queda mas claro
+  float n2 = pezNoise(p + sun.xy*0.55);
+  tone *= 1.0 - 0.34*smoothstep(0.35, 0.80, n2);
+  return mix(col, tone, a*0.92);
+}
+
+// noche: aurora suave y estrella fugaz
+vec3 pezNight(vec3 dir, vec3 sun, float rain, float t) {
+  float night = (1.0 - pezDay(sun))*(1.0 - rain);
+  if (night <= 0.0 || dir.y <= 0.0) {
+    return vec3(0.0, 0.0, 0.0);
+  }
+  vec2 p = dir.xz/(dir.y + 0.35);
+  float wave = p.y*2.2 + 0.7*sin(p.x*2.0 + t*2.0*0.19635) + 0.3*sin(p.x*5.0 - t*3.0*0.19635);
+  float band = max(0.0, 1.0 - 2.5*abs(sin(wave)));
+  band *= band*smoothstep(0.08, 0.45, dir.y)*smoothstep(1.6, 0.2, abs(p.y + 0.6));
+  vec3 col = mix(vec3(0.05,0.55,0.35), vec3(0.30,0.12,0.60), clamp(dir.y*1.6, 0.0, 1.0))*band*0.55;
+
+  float k = fract(t*0.5);
+  vec2 q = p - vec2(1.2 - 2.0*k, 0.9 - 0.8*k);
+  float along = dot(q, vec2(0.93, 0.37));
+  float across = dot(q, vec2(-0.37, 0.93));
+  float star = smoothstep(0.008, 0.0, abs(across))*smoothstep(0.30, 0.0, along)*step(0.0, along);
+  col += vec3(0.9,0.95,1.0)*star*smoothstep(0.0, 0.1, k)*smoothstep(0.45, 0.25, k);
+  return col*night;
 }

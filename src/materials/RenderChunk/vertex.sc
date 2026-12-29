@@ -37,6 +37,19 @@ void main() {
     uv0 = fract(uv0) + ((floor(uv0)-0.5)/16384.0);
     vec2 uv1 = fract(a_texcoord1.y*vec2(256.0, 4096.0));
 
+    // hojas que se mecen apenas
+    float leaf = 0.0;
+    #if defined(ALPHA_TEST) && !defined(RENDER_AS_BILLBOARDS)
+      vec3 bp = fract(a_position);
+      bool tinted = a_color0.r != a_color0.g || a_color0.g != a_color0.b;
+      if (tinted && bp.x + bp.y + bp.z < 0.001) {
+        leaf = 1.0;
+        vec3 g = worldPos + CameraPosition.xyz;
+        float w = sin(ViewPositionAndTime.w*1.7 + g.x*0.8 + g.z*1.1 + g.y*0.6);
+        worldPos.xz += vec2(0.028, 0.022)*w*uv1.y;
+      }
+    #endif
+
     vec3 modelCam = ViewPositionAndTime.xyz - worldPos;
     float dist = length(modelCam);
     vec3 toEye = modelCam/dist;
@@ -74,6 +87,10 @@ void main() {
 
     // sol directo: solo donde llega casi toda la luz del cielo
     float direct = smoothstep(0.68, 0.96, uv1.y)*max(day, nether ? 0.0 : 0.7*(1.0 - day))*(1.0 - rain)*(under ? 0.0 : 1.0);
+
+    // luz del sol a traves de las hojas
+    float through = max(dot(-toEye, sun), 0.0);
+    light += vec3(0.30,0.26,0.08)*leaf*through*through*day*sky*(1.0 - rain);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);

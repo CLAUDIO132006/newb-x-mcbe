@@ -14,6 +14,7 @@ void main() {
     vec3 dir = normalize(v_worldPos);
     vec3 sun = pezSunDir(v_underwaterRainTimeDay.z);
     vec3 col = pezSky(dir, sun, v_underwaterRainTimeDay.y);
+    col += pezNight(dir, sun, v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
     col = pezClouds(col, dir, sun, v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
     col = mix(col, FogColor.rgb, v_underwaterRainTimeDay.x);
     gl_FragColor = vec4(col, 1.0);
