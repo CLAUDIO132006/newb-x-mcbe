@@ -14,8 +14,8 @@ jobs:
     - run: pip install -r requirements.txt
     - run: |
         ./build.sh setup
-        ./build.sh pack -p android -v 1
-        cp build/*.mcpack Pescadito.mcpack
-    - run: gh release create pescadito-${{ github.run_number }} Pescadito.mcpack --title "Newb x Pescadito" --notes "Basado en Newb X Legacy de devendrn (https://github.com/devendrn/newb-x-mcbe)." --target ${{ github.sha }}
+        ./build.sh mats -p android -m RenderChunk Sky
+        python3 pescadito/empaquetar.py
+    - run: gh release create pescadito-${{ github.run_number }} Pescadito2.mcpack --title "Newb x Pescadito 2" --notes "Codigo de cielo y terreno propio. Texturas de minerales y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
       env:
         GH_TOKEN: ${{ github.token }}

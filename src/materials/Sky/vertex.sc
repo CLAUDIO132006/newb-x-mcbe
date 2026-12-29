@@ -6,28 +6,22 @@
 #include <bgfx_shader.sh>
 
 #ifndef INSTANCING
-  #include <newb/main.sh>
-
-  //uniform vec4 SkyColor;
   uniform vec4 FogColor;
   uniform vec4 FogAndDistanceControl;
-  uniform vec4 ViewPositionAndTime;
+  uniform vec4 TimeOfDay;
 #endif
 
 void main() {
   #ifndef INSTANCING
-    v_underwaterRainTimeDay.x = float(detectUnderwater(FogColor.rgb, FogAndDistanceControl.xy));
-    v_underwaterRainTimeDay.y = detectRain(FogAndDistanceControl.xyz);
-    v_underwaterRainTimeDay.z = ViewPositionAndTime.w;
-    v_underwaterRainTimeDay.w = detectDayFactor(FogColor.rgb);
+    vec2 fc = FogAndDistanceControl.xy;
+    float under = (fc.x == 0.0 && fc.y < 0.8) ? 1.0 : 0.0;
+    float clearX = 0.5 + 20.0/FogAndDistanceControl.z;
+    float rain = clamp((clearX - fc.x)/(clearX - 0.23), 0.0, 1.0)*(1.0 - under);
+    v_underwaterRainTimeDay = vec4(under, rain, TimeOfDay.x, 0.0);
 
-    // background quad
     vec4 pos = vec4(a_position.xzy, 1.0);
     pos.xy = 2.0*clamp(pos.xy, -0.5, 0.5);
-
-    //v_fogColor = FogColor.rgb;
     v_worldPos = mul(u_invViewProj, pos).xyz;
-
     gl_Position = pos;
   #else
     gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
