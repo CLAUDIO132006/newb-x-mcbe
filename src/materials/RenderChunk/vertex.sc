@@ -2,7 +2,7 @@ $input a_color0, a_position, a_texcoord0, a_texcoord1
 #ifdef INSTANCING
   $input i_data0, i_data1, i_data2, i_data3
 #endif
-$output v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_extra
+$output v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
 #include <pez/cielo.sh>
@@ -54,7 +54,7 @@ void main() {
     // luz: cielo + antorchas
     float sky = uv1.y*uv1.y;
     float torch = uv1.x*uv1.x;
-    vec3 amb = mix(vec3(0.30,0.36,0.58), vec3(1.10,1.06,1.00), day);
+    vec3 amb = mix(vec3(0.30,0.36,0.58), vec3(0.90,0.87,0.90), day);
     amb = mix(amb, vec3(1.12,0.76,0.76), dusk);
     amb *= 1.0 - 0.35*rain;
     vec3 base = nether ? vec3(0.62,0.48,0.44) : vec3(0.16,0.16,0.19);
@@ -65,7 +65,11 @@ void main() {
     vec3 gPos = worldPos + CameraPosition.xyz;
     float q = gPos.x*sun.y - gPos.y*sun.x;
     float ray = sin(q*1.3 + gPos.z*0.9)*sin(q*0.7 - gPos.z*1.7);
-    ray = smoothstep(0.15, 0.85, ray)*dusk*sky*(1.0 - rain);
+    float facing = 0.45 + 0.55*max(dot(-toEye, sun), 0.0);
+    ray = smoothstep(0.05, 0.90, ray)*max(dusk, 0.8*day)*facing*sky*(1.0 - rain);
+
+    // sol directo: solo donde llega casi toda la luz del cielo
+    float direct = smoothstep(0.62, 0.93, uv1.y)*day*(1.0 - rain)*(under ? 0.0 : 1.0);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
@@ -93,11 +97,13 @@ void main() {
     v_fog = vec4(fogCol, fade);
     v_refl = refl;
     v_texcoord0 = uv0;
-    v_lightmapUV = uv1;
+    v_lightmapUV = nether ? vec2(0.0, 0.0) : sun.xy;
+    v_position = worldPos;
     #ifdef SEASONS
       v_extra = vec4(light, ray);
+      v_color0.r = direct;
     #else
-      v_extra = vec4(water, 0.0, 0.0, ray);
+      v_extra = vec4(water, direct, 0.0, ray);
     #endif
   #endif
 

@@ -1,4 +1,4 @@
-$input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_extra
+$input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
 
@@ -25,14 +25,28 @@ void main() {
   float glow = (mark.a > 0.988 && mark.a < 0.993) ? (mark.a > 0.989 ? 0.6 : 1.3) : 0.0;
   vec3 emit = glow*mark.rgb*mark.rgb;
 
+  // normal de la cara, para saber si mira al sol
+  vec3 n = normalize(cross(dFdx(v_position), dFdy(v_position)));
+  if (dot(n, v_position) > 0.0) {
+    n = -n;
+  }
+  vec3 sun = vec3(v_lightmapUV, 0.0);
+  float facing = 0.25 + 0.75*max(dot(n, sun), 0.0);
+  float dusk = 1.0 - smoothstep(0.05, 0.45, abs(sun.y));
+  float day = smoothstep(-0.25, 0.30, sun.y);
+  vec3 sunCol = mix(vec3(1.00,0.68,0.30), vec3(0.95,0.45,0.42), dusk);
+
   float water = 0.0;
   #ifdef SEASONS
     diffuse.rgb *= mix(vec3(1.0,1.0,1.0), texture2D(s_SeasonsTexture, v_color1.xy).rgb*2.0, v_color1.z);
-    diffuse.rgb *= v_color0.aaa*v_extra.rgb;
+    diffuse.rgb *= v_color0.aaa*(v_extra.rgb + v_color0.r*facing*sunCol);
     diffuse.a = 1.0;
   #else
     water = v_extra.x;
     diffuse.rgb *= v_color0.rgb;
+    if (water < 0.9) {
+      diffuse.rgb *= vec3_splat(1.0) + v_extra.y*facing*sunCol;
+    }
     #ifdef TRANSPARENT
       diffuse.a *= v_color0.a;
       if (water > 0.9) {
@@ -44,12 +58,16 @@ void main() {
   #endif
 
   diffuse.rgb += emit;
-  diffuse.rgb += v_extra.a*vec3(0.30,0.16,0.14);
+  diffuse.rgb += v_extra.a*mix(vec3(0.34,0.22,0.08), vec3(0.32,0.16,0.14), dusk);
   diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   // contraste suave sin quemar blancos
-  diffuse.rgb = 1.15*diffuse.rgb/(1.0 + 0.15*diffuse.rgb);
+  diffuse.rgb = 1.2*diffuse.rgb/(1.0 + 0.25*diffuse.rgb);
+  // tono calido y color mas vivo de dia
+  float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));
+  diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + 0.18*day);
+  diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.07,1.00,0.88), day);
 
   gl_FragColor = diffuse;
 }

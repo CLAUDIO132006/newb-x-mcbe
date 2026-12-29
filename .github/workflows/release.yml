@@ -16,6 +16,6 @@ jobs:
         ./build.sh setup
         ./build.sh mats -p android -m RenderChunk Sky
         python3 pescadito/empaquetar.py
-    - run: gh release create pescadito-${{ github.run_number }} Pescadito2.mcpack --title "Newb x Pescadito 2" --notes "Codigo de cielo y terreno propio. Texturas de minerales y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
+    - run: gh release create pescadito-${{ github.run_number }} Pescadito2.mcpack --title "Newb x Pescadito 2.1" --notes "Codigo de cielo y terreno propio. Texturas de minerales y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
       env:
         GH_TOKEN: ${{ github.token }}
