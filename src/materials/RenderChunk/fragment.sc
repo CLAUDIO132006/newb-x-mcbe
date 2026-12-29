@@ -43,7 +43,7 @@ void main() {
   float facing = 0.15 + 0.85*max(dot(n, lamp), 0.0);
   float dusk = has*(1.0 - smoothstep(0.05, 0.45, abs(sun.y)));
   float day = has*smoothstep(-0.25, 0.30, sun.y);
-  vec3 sunCol = mix(vec3(1.25,0.94,0.56), vec3(0.95,0.45,0.42), dusk);
+  vec3 sunCol = mix(vec3(1.48,0.96,0.44), vec3(0.95,0.45,0.42), dusk);
   sunCol = mix(sunCol, vec3(0.10,0.17,0.38), has*(1.0 - smoothstep(-0.30, 0.0, sun.y)));
 
   float water = 0.0;
@@ -87,6 +87,21 @@ void main() {
   #endif
   diffuse.rgb += v_extra.a*mix(vec3(0.46,0.32,0.13), vec3(0.46,0.22,0.17), dusk);
   diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
+  // reflejo del sol y sus rayos en el agua (direccion en espejo)
+  #ifdef TRANSPARENT
+    if (water > 0.9) {
+      vec3 r = normalize(v_position);
+      r.y = abs(r.y);
+      float open = clamp(v_extra.y*2.0, 0.0, 1.0);
+      float s = max(dot(r, sun), 0.0);
+      float s8 = s*s; s8 *= s8; s8 *= s8;
+      float spot = s8*s8*s8;
+      vec3 shine = open*(pezRays(r, sun, 0.0, 0.0)*1.1 + sunCol*spot*0.9);
+      diffuse.rgb += shine;
+      diffuse.a = min(diffuse.a + dot(shine, vec3(0.30,0.40,0.30)), 1.0);
+    }
+  #endif
+
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   // contraste suave sin quemar blancos
@@ -102,7 +117,7 @@ void main() {
   diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + (water > 0.9 ? 0.18 : 0.30)*day);
   vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
   diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.22)*day);
-  diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.06,1.02,0.90), day);
+  diffuse.rgb *= mix(vec3(1.0,1.0,1.0), water > 0.9 ? vec3(1.06,1.02,0.90) : vec3(1.15,1.01,0.76), day);
 
   // rayos que se cuelan entre las hojas al mirar hacia el sol
   if (water < 0.9 && v_refl.x > 0.01) {

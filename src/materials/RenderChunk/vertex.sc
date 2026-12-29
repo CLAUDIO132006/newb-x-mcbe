@@ -67,7 +67,7 @@ void main() {
     // luz: cielo + antorchas
     float sky = uv1.y*uv1.y;
     float torch = uv1.x*uv1.x;
-    vec3 amb = mix(vec3(0.19,0.26,0.50), vec3(0.64,0.69,0.84), day);
+    vec3 amb = mix(vec3(0.19,0.26,0.50), vec3(0.76,0.69,0.68), day);
     amb = mix(amb, vec3(1.12,0.76,0.76), dusk);
     amb *= 1.0 - 0.35*rain;
     vec3 base = nether ? vec3(0.62,0.48,0.44) : vec3(0.16,0.16,0.19);

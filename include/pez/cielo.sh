@@ -13,7 +13,7 @@ vec3 pezSky(vec3 dir, vec3 sun, float rain) {
   float h = 1.0 - clamp(dir.y, 0.0, 1.0);
   h = h*h*h;
   vec3 zenith  = mix(vec3(0.01,0.02,0.08), vec3(0.24,0.50,0.92), day);
-  vec3 horizon = mix(vec3(0.05,0.10,0.24), vec3(1.00,0.86,0.66), day);
+  vec3 horizon = mix(vec3(0.05,0.10,0.24), vec3(1.00,0.80,0.52), day);
   zenith  = mix(zenith,  vec3(0.42,0.32,0.70), dusk);
   horizon = mix(horizon, vec3(1.00,0.48,0.68), dusk);
   vec3 col = mix(zenith, horizon, h);
