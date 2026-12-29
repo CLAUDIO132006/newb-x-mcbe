@@ -83,7 +83,7 @@ void main() {
         water = 1.0;
         float f = 1.0 - clamp(abs(toEye.y), 0.0, 1.0);
         f = 0.12 + 0.68*f*f*f;
-        refl = vec4(mod(ViewPositionAndTime.w*0.02, 64.0), rain, 0.0, min(f + 0.18, 0.85)*sky);
+        refl = vec4(pezSky(vec3(-toEye.x, abs(toEye.y), -toEye.z), sun, rain), f*sky);
         color.a = mix(color.a, 1.0, 0.5*f);
       }
     #endif

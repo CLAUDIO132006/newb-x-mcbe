@@ -1,7 +1,6 @@
 $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
-#include <pez/cielo.sh>
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -58,26 +57,18 @@ void main() {
     #endif
   #endif
 
-  vec3 refl = v_refl.rgb;
-  if (water > 0.9) {
-    vec3 r = normalize(v_position);
-    r.y = abs(r.y);
-    vec3 s = vec3(v_lightmapUV, 0.0);
-    refl = pezClouds(pezSky(r, s, v_refl.y), r, s, v_refl.y, v_refl.x);
-    diffuse.rgb *= 0.55;
-  }
   diffuse.rgb += emit;
   diffuse.rgb += v_extra.a*mix(vec3(0.34,0.22,0.08), vec3(0.32,0.16,0.14), dusk);
-  diffuse.rgb = mix(diffuse.rgb, refl, v_refl.a);
+  diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   // contraste suave sin quemar blancos
   diffuse.rgb = 1.2*diffuse.rgb/(1.0 + 0.25*diffuse.rgb);
   // tono calido y color mas vivo de dia
   float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));
-  diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + 0.30*day);
+  diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + (water > 0.9 ? 0.18 : 0.30)*day);
   vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
-  diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), 0.35*day);
+  diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.35)*day);
   diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.06,1.02,0.90), day);
 
   gl_FragColor = diffuse;
