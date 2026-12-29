@@ -103,6 +103,16 @@ void main() {
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
     vec3 fogCol = (under || nether) ? FogColor.rgb : pezSky(vec3(-toEye.x, 0.0, -toEye.z), sun, rain);
 
+    // bajo el agua (por fuera no cambia nada)
+    bool swamp = FogColor.g > FogColor.b*1.05;
+    if (under) {
+      // poca luz del cielo = mas hondo = mas oscuro y azul
+      vec3 deep = swamp ? vec3(0.03,0.12,0.05) : vec3(0.01,0.06,0.20);
+      vec3 shallow = swamp ? vec3(0.16,0.38,0.18) : vec3(0.12,0.48,0.68);
+      fogCol = mix(deep, shallow, sky)*(0.35 + 0.65*day);
+      fade *= swamp ? 1.0 : mix(0.90, 0.55, sky);
+    }
+
     // agua: solo reflejo del cielo, textura vanilla y sin olas
     float water = 0.0;
     vec4 refl = vec4(0.0,0.0,0.0,0.0);
@@ -123,6 +133,10 @@ void main() {
         color.rgb *= mix(1.0, a_color0.g, 0.35);
       }
       color.rgb *= light;
+      if (under) {
+        color.rgb *= swamp ? mix(vec3(0.55,0.78,0.52), vec3(0.78,1.04,0.70), sky)
+                           : mix(vec3(0.48,0.66,0.98), vec3(0.94,1.04,1.10), sky);
+      }
     #endif
 
     v_color0 = color;
