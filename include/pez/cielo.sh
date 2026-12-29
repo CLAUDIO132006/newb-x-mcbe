@@ -20,7 +20,7 @@ vec3 pezSky(vec3 dir, vec3 sun, float rain) {
   float g = max(dot(dir, sun), 0.0);
   g *= g; g *= g; g *= g;
   col += dusk*g*vec3(0.40,0.18,0.20);
-  col += day*(1.0 - dusk)*g*vec3(0.70,0.46,0.16);
+  col += day*(1.0 - dusk)*g*vec3(0.28,0.18,0.06);
   float m = max(dot(dir, -sun), 0.0);
   m *= m; m *= m; m *= m; m *= m;
   col += (1.0 - day)*m*vec3(0.16,0.22,0.40);
@@ -58,7 +58,9 @@ vec3 pezRays(vec3 dir, vec3 sun, float rain, float drift) {
   float a = atan2(dot(dir.xy, vec2(-sun.y, sun.x)), dir.z);
   float r = (0.60 + 0.40*sin(a*7.0 + drift*0.19635))*(0.60 + 0.40*sin(a*17.0 - drift*0.3927));
   float d2 = d*d;
-  float fall = d2*d2*d;
+  float d8 = d2*d2;
+  d8 *= d8;
+  float fall = d8*d2;
   vec3 tint = mix(vec3(1.00,0.80,0.45), vec3(1.00,0.48,0.40), pezDusk(sun));
-  return tint*show*fall*(0.10 + 0.80*r*r);
+  return tint*show*fall*(0.03 + 0.34*r*r*r);
 }

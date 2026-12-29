@@ -1,6 +1,7 @@
 $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
+#include <pez/cielo.sh>
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -102,6 +103,11 @@ void main() {
   vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
   diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.22)*day);
   diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.06,1.02,0.90), day);
+
+  // rayos que se cuelan entre las hojas al mirar hacia el sol
+  if (water < 0.9 && v_refl.x > 0.01) {
+    diffuse.rgb += 0.85*v_refl.x*pezRays(normalize(v_position), sun, v_refl.z, v_refl.y);
+  }
 
   gl_FragColor = diffuse;
 }

@@ -139,6 +139,12 @@ void main() {
       }
     #endif
 
+    // cuanto se ven los rayos sobre arboles y paredes (no en cuevas ni bajo el agua)
+    if (water < 0.5) {
+      float open = (under || nether) ? 0.0 : smoothstep(0.30, 0.80, uv1.y);
+      refl = vec4(open*smoothstep(2.0, 14.0, dist)*max(day, dusk), mod(ViewPositionAndTime.w*0.02, 64.0), rain, 0.0);
+    }
+
     v_color0 = color;
     v_color1 = a_color0;
     v_fog = vec4(fogCol, fade);
