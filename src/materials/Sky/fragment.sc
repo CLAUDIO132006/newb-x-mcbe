@@ -11,7 +11,10 @@
 
 void main() {
   #ifndef INSTANCING
-    vec3 col = pezSky(normalize(v_worldPos), pezSunDir(v_underwaterRainTimeDay.z), v_underwaterRainTimeDay.y);
+    vec3 dir = normalize(v_worldPos);
+    vec3 sun = pezSunDir(v_underwaterRainTimeDay.z);
+    vec3 col = pezSky(dir, sun, v_underwaterRainTimeDay.y);
+    col = pezClouds(col, dir, sun, v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
     col = mix(col, FogColor.rgb, v_underwaterRainTimeDay.x);
     gl_FragColor = vec4(col, 1.0);
   #else

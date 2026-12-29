@@ -1,6 +1,7 @@
 $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
+#include <pez/cielo.sh>
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -31,10 +32,10 @@ void main() {
     n = -n;
   }
   vec3 sun = vec3(v_lightmapUV, 0.0);
-  float facing = 0.25 + 0.75*max(dot(n, sun), 0.0);
+  float facing = 0.15 + 0.85*max(dot(n, sun), 0.0);
   float dusk = 1.0 - smoothstep(0.05, 0.45, abs(sun.y));
   float day = smoothstep(-0.25, 0.30, sun.y);
-  vec3 sunCol = mix(vec3(1.00,0.68,0.30), vec3(0.95,0.45,0.42), dusk);
+  vec3 sunCol = mix(vec3(1.25,0.94,0.56), vec3(0.95,0.45,0.42), dusk);
 
   float water = 0.0;
   #ifdef SEASONS
@@ -57,17 +58,27 @@ void main() {
     #endif
   #endif
 
+  vec3 refl = v_refl.rgb;
+  if (water > 0.9) {
+    vec3 r = normalize(v_position);
+    r.y = abs(r.y);
+    vec3 s = vec3(v_lightmapUV, 0.0);
+    refl = pezClouds(pezSky(r, s, v_refl.y), r, s, v_refl.y, v_refl.x);
+    diffuse.rgb *= 0.55;
+  }
   diffuse.rgb += emit;
   diffuse.rgb += v_extra.a*mix(vec3(0.34,0.22,0.08), vec3(0.32,0.16,0.14), dusk);
-  diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, v_refl.a);
+  diffuse.rgb = mix(diffuse.rgb, refl, v_refl.a);
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   // contraste suave sin quemar blancos
   diffuse.rgb = 1.2*diffuse.rgb/(1.0 + 0.25*diffuse.rgb);
   // tono calido y color mas vivo de dia
   float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));
-  diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + 0.18*day);
-  diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.07,1.00,0.88), day);
+  diffuse.rgb = mix(vec3_splat(gray), diffuse.rgb, 1.0 + 0.30*day);
+  vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
+  diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), 0.35*day);
+  diffuse.rgb *= mix(vec3(1.0,1.0,1.0), vec3(1.06,1.02,0.90), day);
 
   gl_FragColor = diffuse;
 }

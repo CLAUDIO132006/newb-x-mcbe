@@ -54,7 +54,7 @@ void main() {
     // luz: cielo + antorchas
     float sky = uv1.y*uv1.y;
     float torch = uv1.x*uv1.x;
-    vec3 amb = mix(vec3(0.30,0.36,0.58), vec3(0.90,0.87,0.90), day);
+    vec3 amb = mix(vec3(0.30,0.36,0.58), vec3(0.64,0.69,0.84), day);
     amb = mix(amb, vec3(1.12,0.76,0.76), dusk);
     amb *= 1.0 - 0.35*rain;
     vec3 base = nether ? vec3(0.62,0.48,0.44) : vec3(0.16,0.16,0.19);
@@ -69,7 +69,7 @@ void main() {
     ray = smoothstep(0.05, 0.90, ray)*max(dusk, 0.8*day)*facing*sky*(1.0 - rain);
 
     // sol directo: solo donde llega casi toda la luz del cielo
-    float direct = smoothstep(0.62, 0.93, uv1.y)*day*(1.0 - rain)*(under ? 0.0 : 1.0);
+    float direct = smoothstep(0.76, 0.94, uv1.y)*day*(1.0 - rain)*(under ? 0.0 : 1.0);
 
     // niebla
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
@@ -83,7 +83,7 @@ void main() {
         water = 1.0;
         float f = 1.0 - clamp(abs(toEye.y), 0.0, 1.0);
         f = 0.12 + 0.68*f*f*f;
-        refl = vec4(pezSky(vec3(-toEye.x, abs(toEye.y), -toEye.z), sun, rain), f*sky);
+        refl = vec4(mod(ViewPositionAndTime.w*0.02, 64.0), rain, 0.0, min(f + 0.18, 0.85)*sky);
         color.a = mix(color.a, 1.0, 0.5*f);
       }
     #endif
