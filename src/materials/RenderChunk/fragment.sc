@@ -95,8 +95,9 @@ void main() {
       float open = clamp(v_extra.y*2.0, 0.0, 1.0);
       float s = max(dot(r, sun), 0.0);
       float s8 = s*s; s8 *= s8; s8 *= s8;
-      float spot = s8*s8*s8;
-      vec3 shine = open*(pezRays(r, sun, 0.0, 0.0)*1.1 + sunCol*spot*0.9);
+      float spot = s8*s8;
+      float high = 0.12 + 0.88*smoothstep(0.15, 0.55, sun.y);
+      vec3 shine = open*high*day*sunCol*spot*0.32;
       diffuse.rgb += shine;
       diffuse.a = min(diffuse.a + dot(shine, vec3(0.30,0.40,0.30)), 1.0);
     }
@@ -118,11 +119,6 @@ void main() {
   vec3 c = clamp(diffuse.rgb, 0.0, 1.0);
   diffuse.rgb = mix(c, c*c*(vec3_splat(3.0) - 2.0*c), (water > 0.9 ? 0.0 : 0.22)*day);
   diffuse.rgb *= mix(vec3(1.0,1.0,1.0), water > 0.9 ? vec3(1.06,1.02,0.90) : vec3(1.15,1.01,0.76), day);
-
-  // rayos que se cuelan entre las hojas al mirar hacia el sol
-  if (water < 0.9 && v_refl.x > 0.01) {
-    diffuse.rgb += 0.85*v_refl.x*pezRays(normalize(v_position), sun, v_refl.z, v_refl.y);
-  }
 
   gl_FragColor = diffuse;
 }

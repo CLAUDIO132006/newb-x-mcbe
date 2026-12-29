@@ -93,7 +93,8 @@ void main() {
 
     // luz del sol a traves de las hojas
     float through = max(dot(-toEye, sun), 0.0);
-    light += vec3(0.30,0.26,0.08)*leaf*through*through*day*sky*(1.0 - rain);
+    through *= through;
+    light += vec3(1.05,0.72,0.20)*leaf*through*through*max(day, dusk)*smoothstep(0.3, 0.9, uv1.y)*(1.0 - rain);
 
     // imitacion de luz por ventanas: zonas interiores cercanas a una abertura
     float opening = smoothstep(0.50, 0.82, uv1.y)*(1.0 - smoothstep(0.90, 0.96, uv1.y));
@@ -138,12 +139,6 @@ void main() {
                            : mix(vec3(0.48,0.66,0.98), vec3(0.94,1.04,1.10), sky);
       }
     #endif
-
-    // cuanto se ven los rayos sobre arboles y paredes (no en cuevas ni bajo el agua)
-    if (water < 0.5) {
-      float open = (under || nether) ? 0.0 : smoothstep(0.30, 0.80, uv1.y);
-      refl = vec4(open*smoothstep(2.0, 14.0, dist)*max(day, dusk), mod(ViewPositionAndTime.w*0.02, 64.0), rain, 0.0);
-    }
 
     v_color0 = color;
     v_color1 = a_color0;
