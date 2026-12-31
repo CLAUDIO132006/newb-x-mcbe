@@ -135,6 +135,68 @@ vec3 pzLiving(float mark, vec3 c, vec4 g) {
   return tint*((fish ? 0.05 : 0.12) + 1.1*hi*hi)*g.z*power*g.w;
 }
 
+// agua: pendiente de las olas originales (6 capas). Numeros enteros para que no haya cortes entre chunks
+vec2 pzWaveSlope(vec2 pos, float t) {
+  vec2 p = pos*0.3926991;
+  p += vec2(sin(2.0*p.y + t*0.11), sin(3.0*p.x - t*0.09))*0.35;
+  vec2 k[6];
+  k[0] = vec2( 1.0,  1.0);
+  k[1] = vec2( 0.0,  1.0);
+  k[2] = vec2(-2.0,  1.0);
+  k[3] = vec2(-4.0, -1.0);
+  k[4] = vec2(-3.0, -6.0);
+  k[5] = vec2( 5.0,-10.0);
+  vec2 g = vec2(0.0, 0.0);
+  float a = 0.050;
+  for (int i = 0; i < 6; i++) {
+    float ph = dot(p, k[i]) + t*(0.9 + 0.30*float(i));
+    float s = sin(ph);
+    g -= k[i]*0.3926991*a*cos(ph)*s/sqrt(s*s + 0.02);
+    a *= 0.56;
+  }
+  return g;
+}
+
+// destellos de colores pastel (nacar)
+vec3 pzGlitter(vec2 p, float dist, float t) {
+  float size = 0.1666667*exp2(floor(log2(max(dist/10.0, 1.0))));
+  vec2 q = p/size;
+  q.x += sin(q.y*0.7 + t)*0.3;
+  vec2 c = floor(q);
+  float h = pzHash(c + 7.0);
+  if (h > 0.45) {
+    return vec3(0.0, 0.0, 0.0);
+  }
+  vec2 r = vec2(pzHash(c + 3.1), pzHash(c.yx + 11.7));
+  float tw = max(sin(t*(1.2 + 2.4*r.x) + r.y*18.85), 0.0);
+  tw *= tw; tw *= tw; tw *= tw; tw *= tw;
+  float d = length(q - c - 0.3 - r.yx*0.4);
+  vec3 hue = 0.62 + 0.38*cos(6.2831853*(r.x*1.7 + r.y + vec3(0.0, 0.33, 0.60)));
+  return hue*tw*smoothstep(0.28, 0.03, d);
+}
+
+// estrellitas de sol del mediodia sobre el mar
+float pzSunSparks(vec2 p, vec3 pp, float t) {
+  float dist = length(pp);
+  float slant = clamp(abs(pp.y)/dist, 0.08, 1.0);
+  vec2 away = pp.xz/max(length(pp.xz), 0.001);
+  float r0 = max(dist, 3.0)*0.0026;
+  float size = exp2(floor(log2(max(r0*5.0/slant, 0.5))));
+  vec2 q = p/size;
+  vec2 c = floor(q);
+  float h = pzHash(c + 13.0);
+  if (h > 0.45) {
+    return 0.0;
+  }
+  vec2 r = vec2(pzHash(c.yx + 5.0), pzHash(c + 57.0));
+  float tw = max(sin(t*(0.8 + 1.7*r.y) + r.x*44.0), 0.0);
+  tw *= tw; tw *= tw; tw *= tw;
+  vec2 d = (q - c - 0.15 - 0.7*r)*size;
+  d = abs(vec2(dot(d, vec2(-away.y, away.x)), dot(d, away)*slant))/(r0*(0.45 + 0.9*r.y*r.y));
+  float star = exp(-dot(d, d)*2.2)*1.5 + smoothstep(0.55, 0.9, r.y)*(exp(-d.x*0.75 - d.y*5.0) + exp(-d.y*0.75 - d.x*5.0))*0.8;
+  return star*tw*smoothstep(0.5, 0.36, max(abs(fract(q.x) - 0.5), abs(fract(q.y) - 0.5)));
+}
+
 // cielo completo (por pixel)
 vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
   vec3 col = pzBase(d, sun, rain);

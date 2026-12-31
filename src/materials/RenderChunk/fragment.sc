@@ -123,38 +123,68 @@ void main() {
   diffuse.rgb = sqrt(diffuse.rgb*diffuse.rgb + living) + emit;
 
   #if defined(TRANSPARENT) && !defined(SEASONS)
-    if (water > 0.9 && under < 0.5 && n.y > 0.7) {
-      // ondas suaves; frecuencias enteras para que no se noten cortes entre chunks
-      vec2 p = v_refl.xz*0.3926991;
+    if (water > 0.9) {
+      // agua lisa de color: no se usa la textura original
+      diffuse = vec4(v_color0.rgb*0.72, v_color0.a*0.72);
       float dist = length(v_position);
-      vec2 g = vec2(0.83, 0.55)*cos(dot(p, vec2(5.0, 3.0)) + t*1.4);
-      g += vec2(-0.27, 0.96)*cos(dot(p, vec2(-2.0, 7.0)) + t*1.9);
-      g += vec2(0.83,-0.55)*cos(dot(p, vec2(9.0,-6.0)) + t*2.6)*0.7;
-      g += vec2(-0.81,-0.59)*cos(dot(p, vec2(-11.0,-8.0)) + t*3.1)*0.5;
-      g *= 0.045/(1.0 + 0.05*dist);
-      vec3 wn = normalize(vec3(-g.x, 1.0, -g.y));
       vec3 dir = v_position/max(dist, 0.001);
-      vec3 r = reflect(dir, wn);
-      r.y = abs(r.y);
-      float fres = 1.0 - clamp(-dot(dir, wn), 0.0, 1.0);
-      float f = (0.12 + 0.78*fres*fres*fres)*v_refl.w;
+      float open = v_refl.w;
       float rain = v_color1.x;
-      vec3 sky = pzClouds(pzBase(r, sun, rain), r, sun, rain, t);
-      diffuse.rgb = mix(diffuse.rgb, sky, f);
-      diffuse.a = mix(diffuse.a, 1.0, f*0.7);
-      // reflejo del sol o la luna y destellos blancos
-      vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
-      float s = max(dot(r, night > 0.5 ? -sun : sun), 0.0);
-      float glint = pow(s, 120.0)*1.3;
-      vec2 cell = v_refl.xz*5.0;
-      float h = pzHash(floor(cell));
-      if (h > 0.955) {
-        float blink = max(sin(t*3.0 + h*400.0), 0.0);
-        glint += smoothstep(0.45, 0.05, length(fract(cell) - 0.5))*blink*blink*(0.35 + s*s*s)/(1.0 + 0.03*dist);
+      vec3 lightDir = night > 0.5 ? -sun : sun;
+      vec2 g = pzWaveSlope(v_refl.xz, t)/(1.0 + 0.04*dist);
+      if (n.y > 0.7 && under < 0.5) {
+        // vista desde arriba: reflejo, sol, luna y destellos
+        vec3 wn = normalize(vec3(-g.x, 1.0, -g.y));
+        vec3 r = reflect(dir, wn);
+        r.y = abs(r.y);
+        float fres = 1.0 - clamp(-dot(dir, wn), 0.0, 1.0);
+        float f = (0.12 + 0.78*fres*fres*fres)*open;
+        vec3 sky = pzClouds(pzBase(r, sun, rain), r, sun, rain, t);
+        diffuse.rgb = mix(diffuse.rgb, sky, f);
+        diffuse.a = mix(diffuse.a, 1.0, f*0.7);
+        float s = max(dot(r, lightDir), 0.0);
+        vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
+        vec3 add = lightCol*pow(s, 120.0)*1.3;
+        vec3 sp = pzGlitter(v_refl.xz, dist, t);
+        add += sp*(0.35 + 1.6*s*s*s)*smoothstep(90.0, 30.0, dist);
+        add += sp*vec3(0.02, 0.22, 1.0)*0.5*night;
+        float noon = smoothstep(0.75, 0.95, sun.y);
+        if (noon > 0.0) {
+          add += vec3(1.0, 0.99, 0.95)*pzSunSparks(v_refl.xz, v_position, t)*noon*1.4;
+        }
+        add *= open*(1.0 - rain);
+        diffuse.rgb += add;
+        diffuse.a = min(diffuse.a + max(add.r, max(add.g, add.b)), 1.0);
+      } else if (n.y < -0.7 && under > 0.5) {
+        // vista desde abajo: ventana redonda al cielo y, fuera de ella, espejo del fondo del mar
+        vec3 wn = normalize(vec3(g.x, -1.0, g.y));
+        vec3 bent = refract(dir, wn, 1.333);
+        float day = 1.0 - night;
+        if (dot(bent, bent) > 0.0 && bent.y > 0.0) {
+          vec3 sky = pzClouds(pzBase(bent, sun, rain), bent, sun, rain, t);
+          float disc = pow(max(dot(bent, lightDir), 0.0), 300.0);
+          sky += mix(vec3(1.3,1.1,0.8), vec3(0.4,0.6,1.0), night)*disc*(1.0 - rain);
+          diffuse = vec4(mix(diffuse.rgb*0.4, sky*vec3(0.75,0.98,1.0), open), mix(0.90, 0.60, open));
+        } else {
+          vec3 r = reflect(dir, wn);
+          float up = smoothstep(-0.75, 0.95, r.y);
+          vec3 deep = mix(vec3(0.00,0.03,0.06), vec3(0.04,0.18,0.55), day);
+          vec3 shallow = mix(vec3(0.02,0.16,0.20), vec3(0.08,0.80,0.82), day);
+          vec3 mirror = mix(deep*0.75, mix(deep, shallow, 0.62), up*up)*(0.25 + 0.75*open);
+          diffuse = vec4(mirror, 0.92);
+        }
+        // chispas turquesa bajo la superficie
+        vec3 sp = pzGlitter(v_refl.xz*0.6, dist, t*0.45)*vec3(0.12, 1.0, 0.66)*(0.5 + 0.9*max(night, 1.0 - open));
+        diffuse.rgb += sp*smoothstep(90.0, 30.0, dist);
+      } else if (abs(n.y) < 0.5) {
+        // cascadas: espuma que cae
+        vec2 p = vec2(v_refl.x + v_refl.z, v_refl.y);
+        float a = pzNoise(vec2(p.x*3.1, p.y*0.35 + t*2.6));
+        float b = pzNoise(vec2(p.x*7.7 + 9.0, p.y*0.6 + t*4.1));
+        float foam = 0.22 + smoothstep(0.30, 0.80, a*0.6 + b*0.5)*0.75;
+        diffuse.rgb = mix(diffuse.rgb, mix(vec3(0.92,0.98,1.0), vec3(0.12,0.20,0.38), night), foam*0.7);
+        diffuse.a = min(diffuse.a + foam*0.25, 1.0);
       }
-      glint *= v_refl.w*(1.0 - rain);
-      diffuse.rgb += lightCol*glint;
-      diffuse.a = min(diffuse.a + glint, 1.0);
     }
   #endif
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
