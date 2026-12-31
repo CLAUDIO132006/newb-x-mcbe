@@ -2,7 +2,7 @@ $input a_indices, a_color0, a_normal, a_position, a_texcoord0
 #ifdef INSTANCING
   $input i_data1, i_data2, i_data3
 #endif
-$output v_color0, v_fog, v_light, v_texcoord0, v_edgemap
+$output v_color0, v_fog, v_light, v_texcoord0, v_edgemap, v_glow
 
 #include <bgfx_shader.sh>
 #include <MinecraftRenderer.Materials/DynamicUtil.dragonh>
@@ -63,12 +63,22 @@ void main() {
     v_texcoord0 = texcoord0;
     v_color0 = a_color0;
     v_fog = vec4(pzBase(normalize(vec3(worldPosition.x, 0.02*length(worldPosition), worldPosition.z)), pzSunDir(TimeOfDay.x), 0.0), fogColor.a);
-    // bajo el agua peces y criaturas brillan en turquesa (mas de noche)
+    // niebla bajo el agua
     if (env.underwater) {
       float night = pzNight(pzSunDir(TimeOfDay.x));
-      light += vec3(0.25,0.75,0.80)*(0.25 + 0.55*night);
       v_fog.rgb = vec3(0.03,0.27,0.38)*(1.0 - 0.7*night);
     }
+    // datos del brillo: color que cambia segun el lugar, pulso y oscuridad
+    vec3 gp = worldPosition.xyz + mod(CameraPosition.xyz, vec3_splat(256.0));
+    float dark = 1.0 - smoothstep(0.25, 0.75, max(TileLightColor.r, max(TileLightColor.g, TileLightColor.b)));
+    dark = max(dark, pzNight(pzSunDir(TimeOfDay.x)));
+    if (env.underwater) {
+      dark = max(dark, 0.6);
+    }
+    v_glow = vec4(pzNoise(gp.xz*0.32 + vec2_splat(gp.y*0.17))*1.8 + 0.35,
+                  gp.y*0.35 + pzNoise(gp.xz*0.7 + vec2_splat(gp.y*0.45))*1.2,
+                  0.8 + 0.2*sin(mod(ViewPositionAndTime.w, 3600.0)*1.1 + dot(floor(gp), vec3(1.7, 0.9, 2.3))),
+                  dark);
     v_light = vec4(light, 1.0);
     #ifdef NL_ENTITY_EDGE_HIGHLIGHT
       v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);

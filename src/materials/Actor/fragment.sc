@@ -1,8 +1,9 @@
-$input v_color0, v_fog, v_light, v_texcoord0, v_edgemap
+$input v_color0, v_fog, v_light, v_texcoord0, v_edgemap, v_glow
 
 #include <bgfx_shader.sh>
 #include <MinecraftRenderer.Materials/ActorUtil.dragonh>
 #include <newb/main.sh>
+#include <pez/sueno.sh>
 
 uniform vec4 ColorBased;
 uniform vec4 ChangeColor;
@@ -57,7 +58,9 @@ void main() {
     light.rgb = max(light.rgb, 2.0*NL_GLOW_TEX*(1.0-albedo.a)); // glow effect
   #endif
 
+  vec3 living = pzLiving(texture2DLod(s_MatTexture, v_texcoord0, 0.0).a, albedo.rgb, v_glow);
   albedo = applyLighting(albedo, light);
+  albedo.rgb += living;
 
   #ifdef TRANSPARENT
     albedo = applyHudOpacity(albedo, HudOpacity.x);

@@ -120,6 +120,21 @@ vec3 pzOcean(vec3 col, vec3 d, vec3 sun, float t) {
 }
 #endif
 
+// brillo de peces y champinacas (formulas de bioglow.glsl). mark = transparencia marcada en la textura
+vec3 pzLiving(float mark, vec3 c, vec4 g) {
+  bool fish = mark > 0.978 && mark < 0.983;
+  bool shroom = mark > 0.967 && mark < 0.971;
+  if (!fish && !shroom) {
+    return vec3(0.0, 0.0, 0.0);
+  }
+  float hi = max(c.r, max(c.g, c.b));
+  float sat = smoothstep(0.25, 0.65, (hi - min(c.r, min(c.g, c.b)))/max(hi, 0.02));
+  vec3 rb = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + (fish ? g.x : g.y)));
+  vec3 tint = mix(rb*rb, c/max(hi, 0.02), sat*(fish ? 0.35 : 0.90));
+  float power = fish ? 1.5 : mix(1.7, 0.55, sat);
+  return tint*((fish ? 0.05 : 0.12) + 1.1*hi*hi)*g.z*power*g.w;
+}
+
 // cielo completo (por pixel)
 vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
   vec3 col = pzBase(d, sun, rain);
