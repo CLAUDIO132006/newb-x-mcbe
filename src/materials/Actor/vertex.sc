@@ -6,6 +6,7 @@ $input a_position, a_color0, a_texcoord0, a_indices, a_normal
 $output v_color0, v_fog, v_light, v_texcoord0, v_edgemap
 
 #include <bgfx_shader.sh>
+#include <pez/niebla.sh>
 #include <MinecraftRenderer.Materials/DynamicUtil.dragonh>
 #include <MinecraftRenderer.Materials/TAAUtil.dragonh>
 #include <newb/main.sh>
@@ -61,7 +62,8 @@ void main() {
 
     v_texcoord0 = texcoord0;
     v_color0 = a_color0;
-    v_fog = fogColor;
+    v_fog = vec4(nbColor(TimeOfDay.x), nbFog(worldPosition, worldPosition + CameraPosition.xyz, ViewPositionAndTime.w, mix(0.085, 0.068, nbDay(TimeOfDay.x))));
+    light.rgb *= mix(0.40, 0.68, nbDay(TimeOfDay.x));
     #ifdef NL_ENTITY_EDGE_HIGHLIGHT
       v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);
     #else
