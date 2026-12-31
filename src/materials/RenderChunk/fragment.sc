@@ -54,6 +54,7 @@ void main() {
 
   vec3 wp = v_refl.xyz;
   vec3 emit = vec3(0.0, 0.0, 0.0);
+  vec3 living = vec3(0.0, 0.0, 0.0);
   #ifndef TRANSPARENT
     // minerales marcados por su textura
     vec4 mark = texture2DLod(s_MatTexture, v_texcoord0, 0.0);
@@ -68,8 +69,15 @@ void main() {
       bool plain = abs(v_color1.r - v_color1.g) + abs(v_color1.g - v_color1.b) < 0.001;
       bool wood = tex.r > tex.g && tex.g > tex.b && tex.g > 0.5*tex.r && tex.g < 0.85*tex.r;
       if (plain && !wood && sat > 0.55 && hi > 0.55) {
-        float pulse = 0.85 + 0.15*sin(t*1.5 + wp.x + wp.z);
-        emit += tex*(0.25 + 0.95*night)*pulse;
+        // misma formula de brillo que las flores del shader Java
+        float hue = pzNoise(wp.xz*0.23 + vec2(wp.y*0.10 + 11.0, 0.0))*2.2;
+        vec3 rb = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + hue));
+        vec3 lin = pow(tex, vec3_splat(2.2));
+        float top = max(lin.r, max(lin.g, lin.b));
+        vec3 tint = mix(rb*rb, lin/max(top, 0.02), smoothstep(0.25, 0.65, sat)*0.85);
+        float part = 1.0 - smoothstep(-0.01, 0.07, lin.g - max(lin.r, lin.b));
+        float pulse = 0.80 + 0.20*sin(t*1.1 + dot(floor(wp), vec3(1.7, 0.9, 2.3)));
+        living = tint*(0.12 + 1.1*top*top)*part*pulse*1.15*night;
       }
     #endif
     // destellos de colores en nieve de noche
@@ -112,7 +120,7 @@ void main() {
     float hot = smoothstep(0.70, 0.95, tex.r)*smoothstep(0.15, 0.45, tex.r - tex.b);
     emit += 0.7*v_extra.z*hot*(1.0 - water)*tex;
   #endif
-  diffuse.rgb += emit;
+  diffuse.rgb = sqrt(diffuse.rgb*diffuse.rgb + living) + emit;
 
   #if defined(TRANSPARENT) && !defined(SEASONS)
     if (water > 0.9 && under < 0.5 && n.y > 0.7) {
