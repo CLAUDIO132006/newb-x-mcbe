@@ -5,18 +5,17 @@
 #include <bgfx_shader.sh>
 
 #ifndef INSTANCING
-  #include <pez/cielo.sh>
+  #include <pez/opcion.sh>
+  #include <pez/sueno.sh>
   uniform vec4 FogColor;
 #endif
 
 void main() {
   #ifndef INSTANCING
-    vec3 dir = normalize(v_worldPos);
-    vec3 sun = pezSunDir(v_underwaterRainTimeDay.z);
-    vec3 col = pezSky(dir, sun, v_underwaterRainTimeDay.y);
-    col += pezRays(dir, sun, v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
-    col += pezNight(dir, sun, v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
-    col = mix(col, FogColor.rgb, v_underwaterRainTimeDay.x);
+    vec3 col = FogColor.rgb;
+    if (v_underwaterRainTimeDay.x < 0.5) {
+      col = pzSky(normalize(v_worldPos), pzSunDir(v_underwaterRainTimeDay.z), v_underwaterRainTimeDay.y, v_underwaterRainTimeDay.w);
+    }
     gl_FragColor = vec4(col, 1.0);
   #else
     gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);

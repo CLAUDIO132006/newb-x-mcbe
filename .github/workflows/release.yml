@@ -14,8 +14,11 @@ jobs:
     - run: pip install -r requirements.txt
     - run: |
         ./build.sh setup
-        ./build.sh mats -p android -m Actor ActorGlint ActorMultiTexture EndSky ItemInHandColor ItemInHandColorGlint ItemInHandTextured RenderChunk Sky SunMoon Weather
-        python3 pescadito/empaquetar.py
-    - run: gh release create pescadito-${{ github.run_number }} Pescadito.mcpack --title "Newb x Pescadito" --notes "Cielo y terreno propios. Mobs, objetos, sol, luna, lluvia, End, texturas y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
+        ./build.sh mats -p android -m Actor ActorGlint ActorMultiTexture Clouds EndSky ItemInHandColor ItemInHandColorGlint ItemInHandTextured RenderChunk Sky Stars SunMoon Weather
+        python3 pescadito/empaquetar.py base
+        echo "#define PZ_OCEANO 1" > include/pez/opcion.sh
+        ./build.sh mats -p android -m Sky
+        python3 pescadito/empaquetar.py fin
+    - run: gh release create sueno-${{ github.run_number }} Sueno.mcpack --title "Newb x Sueno" --notes "Cielo y terreno propios. Base de mobs y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
       env:
         GH_TOKEN: ${{ github.token }}

@@ -10,6 +10,7 @@ $output v_color0, v_fog, v_light, v_texcoord0, v_edgemap, v_glintuv
 #include <MinecraftRenderer.Materials/TAAUtil.dragonh>
 #include <MinecraftRenderer.Materials/GlintUtil.dragonh>
 #include <newb/main.sh>
+#include <pez/sueno.sh>
 
 uniform vec4 OverlayColor;
 uniform vec4 TileLightColor;
@@ -67,7 +68,7 @@ void main() {
     v_texcoord0 = texcoord0;
     v_glintuv = glintuv;
     v_color0 = a_color0;
-    v_fog = fogColor;
+    v_fog = vec4(pzBase(normalize(vec3(worldPosition.x, 0.02*length(worldPosition), worldPosition.z)), pzSunDir(TimeOfDay.x), 0.0), fogColor.a);
     v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);
     v_light = vec4(light, 1.0);
   #endif
