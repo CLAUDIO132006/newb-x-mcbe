@@ -10,12 +10,12 @@ for f in found:
 shutil.copy('pescadito/pack_icon.png', out)
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Niebla, terreno y cielo: Pescadito.\nBase de mobs, objetos, lluvia y herramientas: Newb X Legacy de devendrn (MIT).\n')
-v = [1, 0, 0]
+v = [1, 1, 0]
 json.dump({
   'format_version': 2,
-  'header': {'name': 'Newb x Niebla', 'description': 'Terror: niebla espesa y noches oscuras. MB Loader.',
-             'uuid': '7f2a9c14-3e6b-4d81-a5c0-9b1e2d4f6a38', 'version': v, 'min_engine_version': [1, 26, 60]},
-  'modules': [{'type': 'resources', 'uuid': 'd8b5e1a7-24c9-4f03-8a6d-5c7e9f0b1a22', 'version': v}]
+  'header': {'name': 'Newb x Niebla Pro', 'description': 'Terror: niebla espesa y noches oscuras. MB Loader.',
+             'uuid': 'b16d4e82-9a07-4c35-8f1e-2d7a6c90b4e3', 'version': v, 'min_engine_version': [1, 26, 60]},
+  'modules': [{'type': 'resources', 'uuid': '4c8f0a9d-61b2-4e74-9d35-a7e2c1f86b59', 'version': v}]
 }, open(os.path.join(out, 'manifest.json'), 'w'), indent=2)
-shutil.make_archive('Niebla', 'zip', out)
-os.rename('Niebla.zip', 'Niebla.mcpack')
+shutil.make_archive('NieblaPro', 'zip', out)
+os.rename('NieblaPro.zip', 'NieblaPro.mcpack')

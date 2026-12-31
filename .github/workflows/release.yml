@@ -16,6 +16,6 @@ jobs:
         ./build.sh setup
         ./build.sh mats -p android -m Actor ActorGlint ActorMultiTexture Clouds ItemInHandColor ItemInHandColorGlint ItemInHandTextured RenderChunk Sky Stars SunMoon Weather
         python3 pescadito/empaquetar.py
-    - run: gh release create niebla-${{ github.run_number }} Niebla.mcpack --title "Newb x Niebla" --notes "Niebla propia. Base de mobs y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
+    - run: gh release create niebla-pro-${{ github.run_number }} NieblaPro.mcpack --title "Newb x Niebla Pro" --notes "Niebla propia. Base de mobs y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
       env:
         GH_TOKEN: ${{ github.token }}

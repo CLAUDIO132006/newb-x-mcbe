@@ -62,7 +62,7 @@ void main() {
 
     v_texcoord0 = texcoord0;
     v_color0 = a_color0;
-    v_fog = vec4(nbColor(TimeOfDay.x), nbFog(worldPosition, worldPosition + CameraPosition.xyz, ViewPositionAndTime.w, mix(0.085, 0.068, nbDay(TimeOfDay.x))));
+    v_fog = vec4(nbAir(viewDir, TimeOfDay.x), nbFog(worldPosition, worldPosition + CameraPosition.xyz, CameraPosition.y, ViewPositionAndTime.w, mix(0.165, 0.140, nbDay(TimeOfDay.x))));
     light.rgb *= mix(0.40, 0.68, nbDay(TimeOfDay.x));
     v_light = vec4(light, 1.0);
     #ifdef NL_ENTITY_EDGE_HIGHLIGHT

@@ -45,7 +45,7 @@ void main() {
     // luz: poca y fria; las antorchas son el unico calor
     float sky = uv1.y*uv1.y;
     float torch = uv1.x*uv1.x;
-    vec3 amb = mix(vec3(0.075,0.095,0.16), vec3(0.56,0.58,0.62), day);
+    vec3 amb = mix(vec3(0.075,0.095,0.16), vec3(0.62,0.54,0.47), day);
     vec3 base = nether ? vec3(0.34,0.20,0.18) : vec3(0.035,0.037,0.045);
     float flicker = 1.0 + 0.09*sin(t*9.0)*sin(t*5.3);
     vec3 light = mix(base, amb, sky);
@@ -53,8 +53,8 @@ void main() {
 
     // niebla
     vec3 rel = worldPos - ViewPositionAndTime.xyz;
-    vec3 fogCol = nbColor(TimeOfDay.x);
-    float density = mix(0.085, 0.068, day);
+    vec3 fogCol = nbAir(rel/max(length(rel), 0.001), TimeOfDay.x);
+    float density = mix(0.165, 0.140, day);
     if (under) {
       fogCol = vec3(0.012,0.035,0.030)*(1.0 + 2.0*day);
       density = 0.11;
@@ -62,7 +62,12 @@ void main() {
       fogCol = FogColor.rgb*0.6;
       density = 0.045;
     }
-    float fog = nbFog(rel, worldPos + CameraPosition.xyz, t, density);
+    float fog;
+    if (under || nether) {
+      fog = 1.0 - exp(-max(length(rel) - 3.0, 0.0)*density);
+    } else {
+      fog = nbFog(rel, worldPos + CameraPosition.xyz, CameraPosition.y, t, density);
+    }
     fog = max(fog, smoothstep(0.75, 0.95, length(rel)/FogAndDistanceControl.z + RenderChunkFogAlpha.x));
     fog *= 1.0 - 0.35*torch*uv1.x; // la luz abre un poco la niebla
 

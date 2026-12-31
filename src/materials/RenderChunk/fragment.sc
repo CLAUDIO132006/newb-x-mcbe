@@ -38,7 +38,7 @@ void main() {
 
   // colores apagados
   float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));
-  diffuse.rgb = mix(diffuse.rgb, vec3_splat(gray), 0.42*(1.0 - v_extra.a));
+  diffuse.rgb = mix(diffuse.rgb, vec3_splat(gray), 0.55*(1.0 - v_extra.a));
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
 
   gl_FragColor = diffuse;
