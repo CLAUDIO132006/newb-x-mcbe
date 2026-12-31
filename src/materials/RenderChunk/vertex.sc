@@ -66,6 +66,13 @@ void main() {
     float torch = uv1.x*uv1.x;
     vec3 amb = mix(vec3(0.66,0.74,0.92), vec3(0.56,0.52,0.82), gold);
     amb = mix(amb, vec3(0.16,0.24,0.52), night)*(1.0 - 0.3*rain);
+    #if !defined(TRANSPARENT) && !defined(RENDER_AS_BILLBOARDS)
+      // pasto y hojas mas oscuros de noche para que resalten las flores
+      float tint = max(a_color0.r, max(a_color0.g, a_color0.b)) - min(a_color0.r, min(a_color0.g, a_color0.b));
+      if (tint > 0.03 && !under) {
+        amb *= 1.0 - 0.55*night;
+      }
+    #endif
     vec3 base = nether ? vec3(0.42,0.22,0.20) : vec3(0.10,0.11,0.16);
     vec3 light = mix(base, amb, sky);
     float flicker = 1.0 + 0.04*sin(t*7.0)*sin(t*4.3);
@@ -84,14 +91,16 @@ void main() {
     // agua turquesa que refleja el cielo
     float water = 0.0;
     vec4 refl = vec4(wp, 0.0);
+    vec4 info = a_color0;
     #if defined(TRANSPARENT) && !(defined(SEASONS) || defined(RENDER_AS_BILLBOARDS))
       if (a_color0.b > 0.3 && a_color0.a < 0.95) {
         water = 1.0;
         color.rgb = mix(color.rgb, vec3(0.08,0.66,0.72), 0.45);
         float f = 1.0 - clamp(abs(dir.y), 0.0, 1.0);
         f = 0.14 + 0.66*f*f*f;
-        vec3 r = vec3(dir.x, abs(dir.y), dir.z);
-        refl = vec4(pzBase(r, sun, rain), under ? 0.0 : f*sky);
+        // el reflejo se calcula por pixel: posicion en el chunk y luz del cielo
+        refl = vec4(a_position, under ? 0.0 : sky);
+        info = vec4(rain, 0.0, 0.0, 0.0);
         color.a = mix(color.a, 1.0, 0.5*f);
       }
     #endif
@@ -100,7 +109,7 @@ void main() {
       color.rgb *= light;
     #endif
     v_color0 = color;
-    v_color1 = a_color0;
+    v_color1 = info;
     v_fog = vec4(fogCol, fade);
     v_refl = refl;
     v_texcoord0 = uv0;

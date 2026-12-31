@@ -53,29 +53,48 @@ vec3 pzStars(vec3 c, float scale, float amount, float t) {
   vec3 f = p - cell - 0.5;
   float k = h/amount;
   float b = smoothstep(0.42, 0.05, length(f))*(0.35 + 1.4*k*k*k)*(0.8 + 0.2*sin(t*2.0 + k*40.0));
-  return mix(vec3(0.55,0.72,1.20), vec3(1.15,0.90,0.75), fract(k*7.3))*b;
+  vec3 tint = fract(k*13.1) > 0.9 ? vec3(1.30,0.35,0.40) : mix(vec3(0.55,0.72,1.20), vec3(1.15,0.90,0.75), fract(k*7.3));
+  return tint*b;
 }
 
-// galaxia espiral en la direccion g
-vec3 pzGalaxy(vec3 c, vec3 g, float size, float spin, float squash, float t) {
-  if (dot(c, g) < 0.80) {
+// galaxia espiral sobre el plano que rodea a la luna
+vec3 pzGalaxy(vec2 p, vec2 pos, float size, vec2 rot, float squash, float spin) {
+  vec2 u = p - pos;
+  vec2 q = vec2(u.x*rot.x + u.y*rot.y, (u.y*rot.x - u.x*rot.y)/squash)/size;
+  float rr = dot(q, q);
+  if (rr > 2.25) {
     return vec3(0.0, 0.0, 0.0);
   }
-  vec3 u = normalize(cross(g, vec3(0.13, 0.21, 0.97)));
-  vec3 v = cross(g, u);
-  vec2 q = vec2(dot(c, u), dot(c, v)/squash)/size;
-  float r = length(q);
-  if (r > 2.2) {
-    return vec3(0.0, 0.0, 0.0);
-  }
+  float r = sqrt(rr);
   float a = atan2(q.y, q.x);
-  float arm = 0.5 + 0.5*cos(2.0*a - 6.0*log(r + 0.12) + spin + t*0.03);
+  float lr = log(r + 0.08);
+  float tw = 2.0*a - 7.0*lr + spin;
+  float grain = pzNoise(q*11.0 + vec2(spin, 0.0));
+  float arm = 0.5 + 0.5*cos(tw + (grain - 0.5)*1.6);
   arm *= arm;
-  float grain = pzNoise(q*9.0 + spin);
-  float fall = exp(-r*2.1)*smoothstep(2.2, 1.2, r);
-  vec3 col = mix(vec3(0.95,0.35,0.75), vec3(0.22,0.38,1.00), smoothstep(0.2, 1.1, r))*arm*(0.45 + 1.1*grain)*fall*1.9;
-  col += vec3(1.0,0.84,0.62)*(exp(-r*r*22.0)*1.5 + exp(-r*r*3.5)*0.22);
-  col += vec3(0.75,0.85,1.0)*step(0.86, pzHash(floor(q*26.0)))*fall*arm*1.6;
+  float disc = smoothstep(1.15, 0.55, r);
+  vec3 col = mix(vec3(1.00,0.42,0.85), vec3(0.55,0.22,0.95), smoothstep(0.25, 0.70, r));
+  col = mix(col, vec3(0.10,0.30,0.95), smoothstep(0.55, 0.90, r));
+  col *= (0.28 + 0.95*arm)*(0.6 + 0.8*grain)*disc*exp(-0.55*r);
+  col *= 1.0 - 0.55*smoothstep(0.60, 0.95, pzNoise(q*4.0 + vec2(tw*0.6, 0.0)))*smoothstep(0.15, 0.40, r);
+  vec2 s = vec2(r*24.0, (a - 3.5*lr)*22.0);
+  if (pzHash(floor(s)) > 0.86) {
+    col += vec3(0.80,0.85,1.00)*smoothstep(0.50, 0.10, length(fract(s) - 0.5))*smoothstep(1.45, 0.70, r)*(0.35 + arm)*1.4;
+  }
+  col += vec3(1.00,0.86,0.66)*(exp(-26.0*rr)*1.6 + exp(-6.0*rr)*0.35);
+  return col;
+}
+
+// cinta morada con cuentas de estrellas
+vec3 pzRibbon(float dist, float along) {
+  if (abs(dist) > 0.06) {
+    return vec3(0.0, 0.0, 0.0);
+  }
+  vec3 col = vec3(0.42,0.18,0.62)*exp(-dist*dist*2600.0)*(0.35 + 0.55*pzNoise(vec2(along*30.0, dist*60.0)));
+  float c = floor(along*55.0);
+  float k = pzHash(vec2(c, c*3.1));
+  vec2 f = vec2(fract(along*55.0) - 0.5, dist*55.0 + (k - 0.5)*0.9);
+  col += mix(vec3(0.45,0.60,1.30), vec3(1.30,0.55,0.60), fract(k*5.7))*smoothstep(0.34, 0.05, length(f))*(0.4 + k);
   return col;
 }
 
@@ -108,7 +127,7 @@ vec3 pzClouds(vec3 col, vec3 d, vec3 sun, float rain, float t) {
   vec2 p = d.xz*(1.35/(d.y + 0.14)) + vec2(t*0.006, t*0.002);
   float n = 0.56*pzNoise(p) + 0.29*pzNoise(p*2.3) + 0.15*pzNoise(p*5.1);
   float night = pzNight(sun);
-  float cover = mix(mix(0.53, 0.64, night), 0.34, rain);
+  float cover = mix(mix(0.53, 0.74, night), 0.34, rain);
   float a = smoothstep(cover, cover + 0.15, n)*smoothstep(0.015, 0.16, d.y);
   if (a <= 0.0) {
     return col;
@@ -170,16 +189,21 @@ vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
   if (night > 0.0 && d.y > -0.05) {
     // el cielo estrellado gira con el tiempo
     vec3 c = vec3(dot(d, sun), dot(d, vec3(-sun.y, sun.x, 0.0)), d.z);
-    vec3 s = pzStars(c, 55.0, 0.10, t) + pzStars(c, 120.0, 0.14, t)*0.6;
-    s += pzGalaxy(c, normalize(vec3(-0.72, 0.42, 0.55)), 0.165, 0.0, 0.55, t);
-    s += pzGalaxy(c, normalize(vec3(-0.62,-0.55, 0.56)), 0.095, 2.0, 0.80, t);
-    s += pzGalaxy(c, normalize(vec3(-0.70, 0.12,-0.70)), 0.120, 4.0, 0.45, t);
-    s += pzGalaxy(c, normalize(vec3(-0.42,-0.70,-0.58)), 0.080, 1.0, 0.70, t);
-    // cinta de estrellas entre galaxias
-    float ribbon = c.z - 0.35*sin(c.y*4.0);
-    float band = exp(-ribbon*ribbon*140.0)*step(c.x, -0.2);
-    s += vec3(0.50,0.30,0.80)*band*(0.10 + 0.45*pzNoise(c.yz*30.0));
-    col += (s + pzAurora(d, t)*0.85)*night*smoothstep(-0.02, 0.12, d.y);
+    vec3 s = pzStars(c, 55.0, 0.14, t)*0.8 + pzStars(c, 130.0, 0.22, t)*0.55 + pzStars(c, 22.0, 0.05, t)*1.2;
+    if (c.x < -0.25) {
+      // galaxias y cintas alrededor de la luna
+      vec2 p = vec2(-c.z, c.y)/(-c.x);
+      float fade = smoothstep(-0.25, -0.50, c.x);
+      vec3 g = pzRibbon(p.y - (-0.215 + 0.055*sin(p.x*6.0 + 0.6) + 0.07*p.x), p.x);
+      g += pzRibbon(p.x - (0.66 + 0.03*sin(p.y*8.0)), p.y);
+      g += pzGalaxy(p, vec2( 0.60,-0.13), 0.290, vec2(0.523, 0.852), 0.50, 0.6);
+      g += pzGalaxy(p, vec2( 0.16,-0.25), 0.125, vec2(0.955, 0.296), 0.85, 2.6);
+      g += pzGalaxy(p, vec2( 0.32, 0.27), 0.130, vec2(0.969,-0.247), 0.60, 4.1);
+      g += pzGalaxy(p, vec2(-0.34,-0.45), 0.150, vec2(0.993, 0.120), 0.42, 1.4);
+      s += g*fade;
+    }
+    s = min(s, vec3_splat(0.75)) + (vec3_splat(1.0) - exp(-max(s - 0.75, vec3_splat(0.0))*2.2))*0.25;
+    col += (s + pzAurora(d, t)*0.5)*night*smoothstep(-0.02, 0.12, d.y);
   }
   // sol y luna
   float sd = dot(d, sun);
@@ -188,9 +212,9 @@ vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
     col += smoothstep(-0.06, 0.02, sun.y)*(1.0 - rain)*(vec3(1.3,1.12,0.75)*smoothstep(0.052, 0.040, r) + vec3(0.45,0.28,0.10)*exp(-r*11.0));
   } else if (sd < -0.90) {
     float r = length(d + sun);
-    float moon = smoothstep(0.058, 0.050, r);
-    col = mix(col, vec3(1.15,0.84,0.42)*(0.75 + 0.35*pzNoise(d.xz*60.0)), moon*night);
-    col += night*vec3(0.34,0.20,0.14)*exp(-r*10.0);
+    float moon = smoothstep(0.044, 0.037, r);
+    col = mix(col, vec3(1.15,0.90,0.66)*(0.82 + 0.25*pzNoise(d.xz*60.0)), moon*night);
+    col += night*(vec3(0.30,0.12,0.36)*exp(-r*4.2) + vec3(0.55,0.28,0.22)*exp(-r*11.0));
   }
   #ifdef PZ_OCEANO
     col = pzOcean(col, d, sun, t);

@@ -63,6 +63,12 @@ void main() {
     v_texcoord0 = texcoord0;
     v_color0 = a_color0;
     v_fog = vec4(pzBase(normalize(vec3(worldPosition.x, 0.02*length(worldPosition), worldPosition.z)), pzSunDir(TimeOfDay.x), 0.0), fogColor.a);
+    // bajo el agua peces y criaturas brillan en turquesa (mas de noche)
+    if (env.underwater) {
+      float night = pzNight(pzSunDir(TimeOfDay.x));
+      light += vec3(0.25,0.75,0.80)*(0.25 + 0.55*night);
+      v_fog.rgb = vec3(0.03,0.27,0.38)*(1.0 - 0.7*night);
+    }
     v_light = vec4(light, 1.0);
     #ifdef NL_ENTITY_EDGE_HIGHLIGHT
       v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);

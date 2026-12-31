@@ -81,6 +81,17 @@ void main() {
         emit += hue*night*(0.5 + 0.5*sin(t*3.0 + h*200.0))*0.9;
       }
     }
+    // redes de luz sobre el fondo y plantas acuaticas que brillan
+    if (under > 0.5) {
+      if (n.y > 0.7) {
+        float w = pzNoise(wp.xz*1.3 + vec2(t*0.35, t*0.15)) + pzNoise(wp.xz*2.2 - vec2(t*0.20, t*0.30));
+        float c = max(1.0 - abs(w - 1.0)*5.0, 0.0);
+        diffuse.rgb += diffuse.rgb*vec3(0.55,1.00,0.95)*c*c*(0.9 - 0.5*night);
+      }
+      #ifdef ALPHA_TEST
+        emit += tex*vec3(0.55,1.00,0.95)*(0.30 + 0.60*night);
+      #endif
+    }
     // fondo marino: puntos de luz
     if (under > 0.5 && n.y > 0.7) {
       vec2 cell = floor(wp.xz*4.0);
@@ -103,22 +114,39 @@ void main() {
   #endif
   diffuse.rgb += emit;
 
-  diffuse.rgb = mix(diffuse.rgb, v_refl.rgb, water*v_refl.a);
-  #ifdef TRANSPARENT
-    if (water > 0.9 && under < 0.5) {
-      // brillos sobre el agua
-      vec3 rel = v_position;
-      vec2 cell = floor(rel.xz*3.0 + mod(vec2_splat(t*2.0), vec2_splat(64.0)));
-      float h = pzHash(cell);
-      if (h > 0.985) {
-        vec3 r = normalize(rel);
-        r.y = abs(r.y);
-        float s = max(dot(r, night > 0.5 ? -sun : sun), 0.0);
-        s *= s; s *= s;
-        float g = s*v_extra.y*(0.6 + 0.4*sin(t*5.0 + h*300.0));
-        diffuse.rgb += mix(vec3(1.3,1.1,0.8), vec3(0.5,0.7,1.0), night)*g;
-        diffuse.a = min(diffuse.a + g, 1.0);
+  #if defined(TRANSPARENT) && !defined(SEASONS)
+    if (water > 0.9 && under < 0.5 && n.y > 0.7) {
+      // ondas suaves; frecuencias enteras para que no se noten cortes entre chunks
+      vec2 p = v_refl.xz*0.3926991;
+      float dist = length(v_position);
+      vec2 g = vec2(0.83, 0.55)*cos(dot(p, vec2(5.0, 3.0)) + t*1.4);
+      g += vec2(-0.27, 0.96)*cos(dot(p, vec2(-2.0, 7.0)) + t*1.9);
+      g += vec2(0.83,-0.55)*cos(dot(p, vec2(9.0,-6.0)) + t*2.6)*0.7;
+      g += vec2(-0.81,-0.59)*cos(dot(p, vec2(-11.0,-8.0)) + t*3.1)*0.5;
+      g *= 0.045/(1.0 + 0.05*dist);
+      vec3 wn = normalize(vec3(-g.x, 1.0, -g.y));
+      vec3 dir = v_position/max(dist, 0.001);
+      vec3 r = reflect(dir, wn);
+      r.y = abs(r.y);
+      float fres = 1.0 - clamp(-dot(dir, wn), 0.0, 1.0);
+      float f = (0.12 + 0.78*fres*fres*fres)*v_refl.w;
+      float rain = v_color1.x;
+      vec3 sky = pzClouds(pzBase(r, sun, rain), r, sun, rain, t);
+      diffuse.rgb = mix(diffuse.rgb, sky, f);
+      diffuse.a = mix(diffuse.a, 1.0, f*0.7);
+      // reflejo del sol o la luna y destellos blancos
+      vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
+      float s = max(dot(r, night > 0.5 ? -sun : sun), 0.0);
+      float glint = pow(s, 120.0)*1.3;
+      vec2 cell = v_refl.xz*5.0;
+      float h = pzHash(floor(cell));
+      if (h > 0.955) {
+        float blink = max(sin(t*3.0 + h*400.0), 0.0);
+        glint += smoothstep(0.45, 0.05, length(fract(cell) - 0.5))*blink*blink*(0.35 + s*s*s)/(1.0 + 0.03*dist);
       }
+      glint *= v_refl.w*(1.0 - rain);
+      diffuse.rgb += lightCol*glint;
+      diffuse.a = min(diffuse.a + glint, 1.0);
     }
   #endif
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);

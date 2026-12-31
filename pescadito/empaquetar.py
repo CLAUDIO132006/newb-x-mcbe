@@ -24,7 +24,7 @@ open(os.path.join(out, 'subpacks', 'normal', 'leer.txt'), 'w').write('Cielo norm
 shutil.copy('pescadito/pack_icon.png', out)
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Cielo, terreno y End: Pescadito (inspirado en el estilo de SnyderX, sin su codigo).\nBase de mobs, objetos, lluvia, texturas de minerales y herramientas: Newb X Legacy de devendrn (MIT).\n')
-v = [1, 0, 0]
+v = [1, 1, 0]
 json.dump({
   'format_version': 2,
   'header': {'name': 'Newb x Sueno', 'description': 'Galaxias, auroras y flores que brillan. MB Loader.',
