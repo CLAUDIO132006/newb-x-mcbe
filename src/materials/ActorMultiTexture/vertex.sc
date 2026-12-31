@@ -66,7 +66,7 @@ void main() {
     // niebla bajo el agua
     if (env.underwater) {
       float night = pzNight(pzSunDir(TimeOfDay.x));
-      v_fog.rgb = vec3(0.03,0.27,0.38)*(1.0 - 0.7*night);
+      v_fog = vec4(pzSeaColor(night, 0.7), max(v_fog.a, 1.0 - exp(-0.07*length(worldPosition))));
     }
     // datos del brillo: color que cambia segun el lugar, pulso y oscuridad
     vec3 gp = worldPosition.xyz + mod(CameraPosition.xyz, vec3_splat(256.0));

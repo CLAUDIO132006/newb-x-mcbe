@@ -4,6 +4,7 @@ $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position,
 #include <pez/sueno.sh>
 
 uniform vec4 TimeOfDay;
+uniform vec4 CameraPosition;
 
 SAMPLER2D_AUTOREG(s_MatTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
@@ -139,13 +140,19 @@ void main() {
         r.y = abs(r.y);
         float fres = 1.0 - clamp(-dot(dir, wn), 0.0, 1.0);
         float f = (0.12 + 0.78*fres*fres*fres)*open;
-        vec3 sky = pzClouds(pzBase(r, sun, rain), r, sun, rain, t);
+        vec3 sky = pzBase(r, sun, rain);
+        if (f > 0.2 && dist < 80.0) {
+          sky = pzClouds(sky, r, sun, rain, t);
+        }
         diffuse.rgb = mix(diffuse.rgb, sky, f);
         diffuse.a = mix(diffuse.a, 1.0, f*0.7);
         float s = max(dot(r, lightDir), 0.0);
         vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
         vec3 add = lightCol*pow(s, 120.0)*1.3;
-        vec3 sp = pzGlitter(v_refl.xz, dist, t);
+        vec3 sp = vec3(0.0, 0.0, 0.0);
+        if (dist < 90.0) {
+          sp = pzGlitter(v_refl.xz, dist, t);
+        }
         add += sp*(0.35 + 1.6*s*s*s)*smoothstep(90.0, 30.0, dist);
         add += sp*vec3(0.02, 0.22, 1.0)*0.5*night;
         float noon = smoothstep(0.75, 0.95, sun.y);
@@ -188,6 +195,26 @@ void main() {
     }
   #endif
   diffuse.rgb = mix(diffuse.rgb, v_fog.rgb, v_fog.a);
+  if (under > 0.5) {
+    // agua densa: el rojo se apaga primero y todo se tine del color del mar con la distancia
+    float reach = length(v_position);
+    vec3 T = exp(-vec3(0.20, 0.075, 0.055)*reach);
+    diffuse.rgb = diffuse.rgb*T + pzSeaColor(night, 0.7)*(vec3_splat(1.0) - T);
+    diffuse.a = max(diffuse.a, 1.0 - T.g);
+  }
+  #ifndef TRANSPARENT
+    if (nether < 0.5 && (night > 0.5 || under > 0.5)) {
+      float open = 1.0;
+      #ifndef SEASONS
+        open = max(v_extra.y, under);
+      #endif
+      if (open > 0.0) {
+        vec3 ro = mod(CameraPosition.xyz, vec3_splat(256.0));
+        float reach = length(v_position);
+        diffuse.rgb += pzMotes(ro, v_position/max(reach, 0.001), min(reach, 60.0), t, under > 0.5)*open;
+      }
+    }
+  #endif
 
   // color vivo sin quemar blancos
   diffuse.rgb = 1.18*diffuse.rgb/(1.0 + 0.20*diffuse.rgb);

@@ -66,7 +66,7 @@ void main() {
     // niebla bajo el agua
     if (env.underwater) {
       float night = pzNight(pzSunDir(TimeOfDay.x));
-      v_fog.rgb = vec3(0.03,0.27,0.38)*(1.0 - 0.7*night);
+      v_fog = vec4(pzSeaColor(night, 0.7), max(v_fog.a, 1.0 - exp(-0.07*length(worldPosition))));
     }
     #ifdef NL_ENTITY_EDGE_HIGHLIGHT
       v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);

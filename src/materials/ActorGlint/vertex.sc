@@ -73,7 +73,7 @@ void main() {
     if (env.underwater) {
       float night = pzNight(pzSunDir(TimeOfDay.x));
       light += vec3(0.25,0.75,0.80)*(0.25 + 0.55*night);
-      v_fog.rgb = vec3(0.03,0.27,0.38)*(1.0 - 0.7*night);
+      v_fog = vec4(pzSeaColor(night, 0.7), max(v_fog.a, 1.0 - exp(-0.07*length(worldPosition))));
     }
     v_edgemap = nlEntityEdgeHighlightPreprocess(texcoord0);
     v_light = vec4(light, 1.0);

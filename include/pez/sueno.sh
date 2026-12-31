@@ -132,7 +132,7 @@ vec3 pzLiving(float mark, vec3 c, vec4 g) {
   vec3 rb = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + (fish ? g.x : g.y)));
   vec3 tint = mix(rb*rb, c/max(hi, 0.02), sat*(fish ? 0.35 : 0.90));
   float power = fish ? 1.5 : mix(1.7, 0.55, sat);
-  return tint*((fish ? 0.05 : 0.12) + 1.1*hi*hi)*g.z*power*g.w;
+  return tint*((fish ? 0.20 : 0.12) + 1.1*hi*hi)*g.z*power*(fish ? 2.2 : 1.3)*g.w;
 }
 
 // agua: pendiente de las olas originales (6 capas). Numeros enteros para que no haya cortes entre chunks
@@ -148,7 +148,7 @@ vec2 pzWaveSlope(vec2 pos, float t) {
   k[5] = vec2( 5.0,-10.0);
   vec2 g = vec2(0.0, 0.0);
   float a = 0.050;
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 4; i++) {
     float ph = dot(p, k[i]) + t*(0.9 + 0.30*float(i));
     float s = sin(ph);
     g -= k[i]*0.3926991*a*cos(ph)*s/sqrt(s*s + 0.02);
@@ -197,6 +197,43 @@ float pzSunSparks(vec2 p, vec3 pp, float t) {
   return star*tw*smoothstep(0.5, 0.36, max(abs(fract(q.x) - 0.5), abs(fract(q.y) - 0.5)));
 }
 
+// color del mar visto desde dentro (terreno y cielo usan el mismo)
+vec3 pzSeaColor(float night, float sky) {
+  vec3 day = mix(vec3(0.02,0.16,0.36), vec3(0.03,0.42,0.55), sky);
+  vec3 dark = mix(vec3(0.004,0.035,0.060), vec3(0.008,0.085,0.125), sky);
+  return mix(day, dark, night);
+}
+
+// luces que flotan y pasan frente a la pantalla (floatingLights y plankton del shader Java)
+vec3 pzMotes(vec3 ro, vec3 dir, float maxDist, float t, bool sea) {
+  vec3 sum = vec3(0.0, 0.0, 0.0);
+  float s = 1.6;
+  for (int i = 0; i < 4; i++) {
+    float k = float(i);
+    float size = 1.2 + s*0.20;
+    vec3 drift = vec3(sin(t*0.13 + k), t*0.05, cos(t*0.11 + k*2.0))*0.4;
+    vec3 cell = floor((ro + dir*s + drift)/size);
+    float h = pzHash(cell.xy + cell.z*17.31 + k*19.0);
+    if (h < 0.24) {
+      vec3 o = vec3(pzHash(cell.xz + 1.7), pzHash(cell.yz + 4.9), pzHash(cell.xy + 8.3))*0.5 + 0.25;
+      vec3 c = (cell + o)*size - drift - ro;
+      float along = dot(c, dir);
+      if (along > 0.4 && along < maxDist) {
+        float d = length(c - dir*along)/along;
+        float r = (0.0022 + 0.0060*(o.x - 0.25)*2.0)*(1.0 + 2.2/along);
+        float disc = smoothstep(r, r*0.55, d)*0.55 + exp(-d*d/(r*r)*1.2)*0.5;
+        float tw = 0.5 + 0.5*sin(t*(0.5 + 1.2*o.y) + o.z*50.0);
+        float hue = fract(h*53.0);
+        vec3 col = sea ? mix(vec3(0.10,1.00,0.62), vec3(0.45,0.95,1.00), hue)*1.4
+                       : 0.55 + 0.45*cos(6.2831853*(vec3(0.0, 0.33, 0.67) + hue));
+        sum += col*disc*tw*smoothstep(0.4, 2.0, along);
+      }
+    }
+    s *= 1.75;
+  }
+  return sum;
+}
+
 // cielo completo (por pixel)
 vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
   vec3 col = pzBase(d, sun, rain);
@@ -211,6 +248,15 @@ vec3 pzSky(vec3 d, vec3 sun, float rain, float t) {
   if (sd > 0.90) {
     float r = length(d - sun);
     col += smoothstep(-0.06, 0.02, sun.y)*(1.0 - rain)*(vec3(1.3,1.12,0.75)*smoothstep(0.052, 0.040, r) + vec3(0.45,0.28,0.10)*exp(-r*11.0));
+  } else if (sd < -0.90) {
+    float r = length(d + sun);
+    float up = smoothstep(-0.05, 0.05, -sun.y)*(1.0 - rain);
+    float moon = smoothstep(0.034, 0.029, r);
+    if (moon > 0.0) {
+      float maria = smoothstep(0.38, 0.62, pzNoise(vec2(dot(d, vec3(-sun.y, sun.x, 0.0)), d.z)*63.0 + 7.3));
+      col = mix(col, mix(vec3(0.98,0.74,0.34), vec3(1.00,0.90,0.58), maria), moon*up);
+    }
+    col += vec3(0.05,0.08,0.17)*exp(-r*r*40.0)*up;
   }
   #ifdef PZ_OCEANO
     col = pzOcean(col, d, sun, t);

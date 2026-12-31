@@ -83,7 +83,7 @@ void main() {
     float fade = smoothstep(fc.x, fc.y, dist/FogAndDistanceControl.z + RenderChunkFogAlpha.x);
     vec3 fogCol = FogColor.rgb;
     if (under) {
-      fogCol = mix(vec3(0.01,0.07,0.16), vec3(0.04,0.40,0.52), sky)*(1.0 - 0.7*night);
+      fogCol = pzSeaColor(pzNight(sun), sky);
     } else if (!nether) {
       fogCol = pzBase(normalize(vec3(dir.x, 0.02, dir.z)), sun, rain);
     }
