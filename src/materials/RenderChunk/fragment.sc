@@ -217,15 +217,6 @@ void main() {
     }
   #endif
 
-  #if defined(PZ_PRUEBA) && defined(TRANSPARENT) && !defined(SEASONS)
-    // prueba de orilla: cada color es un nivel distinto del dato que manda el juego
-    if (water > 0.9) {
-      float k = floor(v_color1.y*10.0);
-      vec3 band = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + k*0.17));
-      diffuse = vec4(band, 1.0);
-    }
-  #endif
-
   // color vivo sin quemar blancos
   diffuse.rgb = 1.18*diffuse.rgb/(1.0 + 0.20*diffuse.rgb);
   float gray = dot(diffuse.rgb, vec3(0.30,0.59,0.11));

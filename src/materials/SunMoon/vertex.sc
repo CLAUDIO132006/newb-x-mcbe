@@ -17,7 +17,10 @@ void main() {
     vec2 q = 12.0*sign(a_position.xz);
     vec3 p = 4.0*vec3(q.x, 1.0, q.y);
     v_dir = p;
-    gl_Position = isSun ? vec4(0.0, 0.0, 0.0, 0.0) : mul(u_viewProj, vec4(p, 1.0));
+    vec4 clip = mul(u_viewProj, vec4(p, 1.0));
+    // profundidad maxima: las montanas y bloques siempre tapan el cielo
+    clip.z = clip.w*0.99999;
+    gl_Position = isSun ? vec4(0.0, 0.0, 0.0, 0.0) : clip;
   #else
     v_dir = vec3(0.0, 0.0, 0.0);
     gl_Position = vec4(0.0, 0.0, 0.0, 0.0);
