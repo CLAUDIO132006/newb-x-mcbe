@@ -63,9 +63,13 @@ vec3 pzClouds(vec3 col, vec3 d, vec3 sun, float rain, float t) {
     return col;
   }
   vec2 p = d.xz*(1.35/(d.y + 0.14)) + vec2(t*0.006, t*0.002);
-  float n = 0.56*pzNoise(p) + 0.29*pzNoise(p*2.3) + 0.15*pzNoise(p*5.1);
   float night = pzNight(sun);
   float cover = mix(mix(0.53, 0.74, night), 0.34, rain);
+  float n = 0.56*pzNoise(p) + 0.29*pzNoise(p*2.3);
+  if (n + 0.15 <= cover) {
+    return col;
+  }
+  n += 0.15*pzNoise(p*5.1);
   float a = smoothstep(cover, cover + 0.15, n)*smoothstep(0.015, 0.16, d.y);
   if (a <= 0.0) {
     return col;
@@ -209,6 +213,9 @@ vec3 pzMotes(vec3 ro, vec3 dir, float maxDist, float t, bool sea) {
   vec3 sum = vec3(0.0, 0.0, 0.0);
   float s = 1.6;
   for (int i = 0; i < 4; i++) {
+    if (i == 3 && !sea) {
+      break;
+    }
     float k = float(i);
     float size = 1.2 + s*0.20;
     vec3 drift = vec3(sin(t*0.13 + k), t*0.05, cos(t*0.11 + k*2.0))*0.4;
