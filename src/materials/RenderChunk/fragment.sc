@@ -122,13 +122,13 @@ void main() {
       // ondas de agua en el piso: la luz del sol pasa por el oceano del cielo (skylight.glsl)
       if (under < 0.5 && nether < 0.5 && night < 0.85 && v_extra.y > 0.0) {
         float reach = length(v_position);
-        if (reach < 56.0) {
+        if (reach < 40.0) {
           vec2 p = wp.xz + wp.y*0.5;
           p += 1.4*vec2(sin(p.y*0.3926991 + t*0.25), cos(p.x*0.5890486 - t*0.21));
           float web = pow(pzWeb(p/8.0, t*0.55 + 3.0)*2.4, 1.7);
-          float k = v_extra.y*(1.0 - smoothstep(0.15, 0.85, night))*smoothstep(56.0, 32.0, reach);
+          float k = v_extra.y*(1.0 - smoothstep(0.15, 0.85, night))*smoothstep(40.0, 24.0, reach);
           // manchas amplias y suaves, ademas de la red fina
-          float wide = smoothstep(0.48, 0.80, pzNoise(p/3.2 + vec2(t*0.22, t*0.09))*0.65 + pzNoise(p/1.6 - vec2(t*0.13, t*0.20))*0.35);
+          float wide = smoothstep(0.50, 0.82, pzNoise(p/3.2 + vec2(t*0.22, t*0.09)));
           diffuse.rgb *= 1.0 + (min(web, 2.2)*0.48 + wide*0.38 - 0.18)*k*vec3(0.80,1.00,0.80);
         }
       }

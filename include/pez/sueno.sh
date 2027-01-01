@@ -91,14 +91,16 @@ vec3 pzClouds(vec3 col, vec3 d, vec3 sun, float rain, float t) {
 float pzWeb(vec2 uv, float t) {
   vec2 p = mod(uv*6.2831853, 6.2831853) - 250.0;
   vec2 i = p;
-  float c = 0.75;
-  for (int n = 0; n < 3; n++) {
+  float c = 0.5;
+  for (int n = 0; n < 2; n++) {
     float tt = t*(1.0 - 3.5/float(n + 1));
     i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
     c += 1.0/length(vec2(p.x/(sin(i.x + tt)/0.005), p.y/(cos(i.y + tt)/0.005)));
   }
-  c = 1.17 - pow(c/3.0, 1.4);
-  return min(pow(abs(c), 8.0), 2.5);
+  c = 1.17 - pow(c/2.0, 1.4);
+  c *= c;
+  c *= c;
+  return min(c*c, 2.5);
 }
 
 // oleaje visto desde abajo: trenes de olas que se empujan unos a otros (5 de los 12 originales)
@@ -107,7 +109,7 @@ vec2 pzSkyWaves(vec2 p, float t, float way) {
   float len = 560.0;
   float w = 1.0;
   float a = 0.7;
-  for (int i = 0; i < 5; i++) {
+  for (int i = 0; i < 2; i++) {
     vec2 d = vec2(cos(a), sin(a));
     float k = 6.2831853/len;
     float x = dot(d, p)*k + t*sqrt(k)*3.2 + a*5.0;
@@ -116,10 +118,10 @@ vec2 pzSkyWaves(vec2 p, float t, float way) {
     p -= d*dx*len*0.085*w;
     g += d*dx*w*clamp(len/(way*0.022) - 0.4, 0.0, 1.0);
     a += 2.39996;
-    len *= 0.64;
-    w *= 0.90;
+    len *= 0.38;
+    w *= 0.85;
   }
-  return g*0.36;
+  return g*0.55;
 }
 
 // ---- figuras 3D de los animales: copiadas de skyocean.glsl ----
@@ -215,106 +217,98 @@ vec3 pzSkin(vec3 p, vec3 n, int kind, float seed) {
   return mix(c, vec3(0.62,0.56,0.36), under*0.8);
 }
 
-// donde esta cada animal. Se guardan solo los dos mas cercanos que toca este rayo.
-// ra/rb: posicion desde la camara y largo. fa/fb: direccion y tipo
-void pzPick(inout vec4 ra, inout vec4 fa, inout float da, inout vec4 rb, inout vec4 fb, inout float db,
-            vec3 d, vec3 cam, float H, float t, vec2 start, float head, float speed, float y, float len, float kind, float seed) {
+// posicion de un animal (se calcula en el vertice, no por pixel). xyz desde la camara, w = rumbo
+vec4 pzSwim(vec3 cam, float H, float t, vec2 start, float head, float speed, float y, float seed) {
   vec2 f = vec2(cos(head), sin(head));
   vec2 side = vec2(-f.y, f.x);
   float w = 0.0017453*(20.0 + mod(seed*7.0, 25.0));
   float a = t*w + seed;
   vec2 at = start + f*(speed*0.3888889*t) + side*(150.0*sin(a));
   at = mod(at - cam.xz + 700.0, 1400.0) - 700.0;
-  vec3 A = vec3(at.x, H + y + 55.0*sin(a*1.4 + seed), at.y);
-  float size = len*1.18;
-  float along = dot(A, d);
-  if (along <= 0.0 || along >= db || dot(A, A) - along*along > size*size*0.33 || length(at) > 690.0) {
-    return;
-  }
-  vec2 v = f*(speed*0.3888889) + side*(150.0*w*cos(a));
-  vec4 r = vec4(A, size);
-  vec4 fw = vec4(normalize(vec3(v.x, 55.0*1.4*w*cos(a*1.4 + seed), v.y)), kind);
-  if (along < da) {
-    rb = ra;
-    fb = fa;
-    db = da;
-    ra = r;
-    fa = fw;
-    da = along;
-  } else {
-    rb = r;
-    fb = fw;
-    db = along;
-  }
+  return vec4(at.x, H + y + 55.0*sin(a*1.4 + seed), at.y, head + 150.0*w*cos(a)/(speed*0.3888889));
 }
 
-// marcha sobre la figura 3D y la ilumina como el original
-vec4 pzMarch(vec4 r, vec4 fw, float along, vec3 d, vec3 sun, vec3 bright, vec3 deep, vec3 sunCol, float t, float H) {
-  int kind = int(fw.w + 0.5);
-  float len = r.w;
-  float seed = fract(len*0.137)*37.0;
-  vec3 f = fw.xyz;
-  vec3 s0 = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
-  vec3 u0 = cross(s0, f);
-  vec3 up = normalize(u0 + s0*(0.35*sin(t*0.21 + seed)));
-  vec3 side = cross(f, up);
-  vec3 ro = vec3(-dot(r.xyz, f), -dot(r.xyz, up), -dot(r.xyz, side))/len;
-  vec3 rd = vec3(dot(d, f), dot(d, up), dot(d, side));
-  // frecuencia de nado de cada especie
+// medusa: lo mismo, mas lenta
+vec3 pzDrift(vec3 cam, float H, float t, vec2 start, float head, float y, float seed) {
+  vec2 f = vec2(cos(head), sin(head));
+  float a = t*0.0017453*(25.0 + mod(seed*7.0, 20.0)) + seed;
+  vec2 at = start + f*(1.9444444*t) + vec2(-f.y, f.x)*(90.0*sin(a));
+  at = mod(at - cam.xz + 700.0, 1400.0) - 700.0;
+  return vec3(at.x, H + y + 60.0*sin(a*2.0), at.y);
+}
+
+// prueba barata: el rayo toca la caja del animal? Solo se guarda el mas cercano
+void pzPick(inout float best, inout vec3 ro, inout vec3 rd, inout vec4 hit, inout vec4 who,
+            vec3 d, vec4 A, vec3 off, float len, float kind, float seed) {
+  vec3 C = A.xyz + off;
+  float along = dot(C, d);
+  if (along <= 0.0 || along >= best || dot(C, C) - along*along > len*len*0.40) {
+    return;
+  }
+  vec2 f = vec2(cos(A.w), sin(A.w));
+  vec3 o = vec3(-dot(C.xz, f), -C.y, -dot(C.xz, vec2(-f.y, f.x)))/len;
+  vec3 r = vec3(dot(d.xz, f), d.y, dot(d.xz, vec2(-f.y, f.x)));
+  vec3 inv = 1.0/(r + 0.00001);
+  vec3 box = vec3(0.57, kind == 1.0 ? 0.13 : 0.19, kind == 4.0 ? 0.58 : 0.34);
+  vec3 a = (-box - o)*inv;
+  vec3 b = (box - o)*inv;
+  vec3 lo = min(a, b);
+  vec3 hi = max(a, b);
+  float enter = max(max(lo.x, lo.y), lo.z);
+  float leave = min(min(hi.x, hi.y), hi.z);
+  if (leave <= enter) {
+    return;
+  }
+  best = along;
+  ro = o;
+  rd = r;
+  hit = vec4(enter, leave, along, len);
+  who = vec4(f, kind, seed);
+}
+
+// marcha corta (6 pasos como maximo) sobre la figura 3D del original
+vec4 pzMarch(vec3 ro, vec3 rd, vec4 hit, vec4 who, vec3 d, vec3 sun, vec3 bright, vec3 deep, vec3 sunCol, float t, float H) {
+  int kind = int(who.z + 0.5);
+  float len = hit.w;
   float stroke = kind == 0 ? 0.9 : (kind == 1 ? 2.1 : (kind == 2 ? 4.2 : (kind == 3 ? 2.2 : (kind == 4 ? 1.0 : 1.35))));
-  float ph = mod(t*stroke + seed, 6.2831853);
-  float s = along/len - 0.6;
-  float end = along/len + 0.6;
-  float px = 0.0022*along/len;
+  float ph = mod(t*stroke + who.w, 6.2831853);
+  float px = 0.0025*hit.z/len;
+  float s = hit.x;
   float near = 1000.0;
   float at = s;
-  for (int k = 0; k < 24; k++) {
+  for (int k = 0; k < 6; k++) {
     float h = pzAnimalShape(ro + rd*s, kind, ph);
     if (h < near) {
       near = h;
       at = s;
     }
-    if (h < px*0.5 || s > end) {
+    if (h < px*0.7 || s > hit.y) {
       break;
     }
-    s += max(h, 0.003);
+    s += max(h, 0.006);
   }
-  float cover = clamp(1.35 - near/px, 0.0, 1.0)*smoothstep(690.0, 560.0, length(r.xz));
+  float cover = clamp(1.9 - near/px, 0.0, 1.0);
   if (cover <= 0.01) {
     return vec4_splat(0.0);
   }
   vec3 p = ro + rd*at;
-  float e = max(0.004, px);
-  float d0 = pzAnimalShape(p, kind, ph);
-  vec3 n = normalize(vec3(pzAnimalShape(p + vec3(e, 0.0, 0.0), kind, ph),
-                          pzAnimalShape(p + vec3(0.0, e, 0.0), kind, ph),
-                          pzAnimalShape(p + vec3(0.0, 0.0, e), kind, ph)) - d0);
-  vec3 albedo = pzSkin(p, n, kind, seed);
-  vec3 N = f*n.x + up*n.y + side*n.z;
-  vec3 W = (f*p.x + up*p.y + side*p.z)*len;
-  float web = pzWeb((W.xz + W.y*0.4)/75.0 + seed*0.13, t*0.6);
-  // luz de la superficie, azul por todos lados y verde de la tierra por debajo
-  float g = clamp(0.30 - 0.70*N.y, 0.0, 1.0);
-  vec3 light = bright*(0.30 + 0.45*N.y + 0.15*N.y*N.y) + deep*1.2 + vec3(0.26,0.34,0.24)*g*sqrt(g)*(0.6 + 0.8*web);
-  light += sunCol*max(dot(N, normalize(sun + vec3(0.0, 0.35, 0.0))), 0.0)*(0.70 + 2.2*web);
+  // normal aproximada: evita calcular la figura 4 veces mas
+  vec3 n = normalize(vec3(p.x*0.35, p.y*9.0 - 0.02, p.z*3.0));
+  vec3 albedo = pzSkin(p, n, kind, who.w);
+  vec3 N = vec3(who.x*n.x - who.y*n.z, n.y, who.y*n.x + who.x*n.z);
+  vec3 light = bright*(0.30 + 0.45*N.y + 0.15*N.y*N.y) + deep*1.2 + vec3(0.18,0.24,0.17)*clamp(-N.y, 0.0, 1.0);
+  light += sunCol*max(dot(N, normalize(sun + vec3(0.0, 0.35, 0.0))), 0.0)*1.2;
   float rim = clamp(1.0 + dot(N, d), 0.0, 1.0);
-  vec3 c = albedo*light + bright*0.35*rim*rim*rim*(0.35 + 0.65*clamp(N.y + 0.4, 0.0, 1.0));
-  // el agua de en medio
-  float way = max(along - H/d.y, 0.0);
-  vec3 fall = exp(-way*vec3(1.0/420.0, 1.0/1150.0, 1.0/1500.0)*0.55);
-  c = c*fall + deep*1.4*(1.0 - exp(-way*vec3(1.0/420.0, 1.0/1150.0, 1.0/1500.0)*0.6));
-  return vec4(sqrt(max(c, vec3_splat(0.0))), cover);
+  vec3 c = albedo*light + bright*0.22*rim*rim*rim;
+  float far = clamp((hit.z - H/d.y)/900.0, 0.0, 0.75);
+  c = mix(c, deep*1.4, far);
+  return vec4(sqrt(max(c, vec3_splat(0.0))), cover*smoothstep(690.0, 560.0, hit.z*length(d.xz)));
 }
 
 float pzOval(vec2 p, vec2 r) { return (length(p/r) - 1.0)*min(r.x, r.y); }
 
 // medusa de cristal: campana que late, cuatro aros, brazos y tentaculos con luz que baja
-vec3 pzJelly(vec3 col, vec3 d, vec3 cam, float H, float t, vec2 start, float head, float y, float len, vec3 top, vec3 low, float seed) {
-  vec2 f = vec2(cos(head), sin(head));
-  float a = t*0.0017453*(25.0 + mod(seed*7.0, 20.0)) + seed;
-  vec2 at = start + f*(1.9444444*t) + vec2(-f.y, f.x)*(90.0*sin(a));
-  at = mod(at - cam.xz + 700.0, 1400.0) - 700.0;
-  vec3 c = vec3(at.x, H + y + 60.0*sin(a*2.0), at.y);
+vec3 pzJelly(vec3 col, vec3 d, vec3 c, float t, float len, vec3 top, vec3 low, float seed) {
   float dist = length(c);
   vec3 cd = c/dist;
   float size = len/dist;
@@ -336,7 +330,7 @@ vec3 pzJelly(vec3 col, vec3 d, vec3 cam, float H, float t, vec2 start, float hea
   float e = pzOval(b, vec2(R, Hb));
   float dome = smoothstep(px, -px, max(e, hem - b.y));
   float rim = smoothstep(0.018 + px, 0.0, abs(max(e, hem - b.y)));
-  float ribs = 0.5 + 0.5*cos(asin(clamp(b.x/R, -1.0, 1.0))*14.0);
+  float ribs = 0.5 + 0.5*cos(b.x/R*15.0);
   // cuatro aros en cruz
   vec2 r1 = vec2(abs(b.x) - 0.062, b.y - 0.085);
   vec2 r2 = vec2(b.x, abs(b.y - 0.085) - 0.050);
@@ -358,7 +352,7 @@ vec3 pzJelly(vec3 col, vec3 d, vec3 cam, float H, float t, vec2 start, float hea
       strings = smoothstep(max(0.0065, px), 0.0, line_)*(1.0 - 0.7*down);
     }
   }
-  float gone = smoothstep(690.0, 560.0, length(at));
+  float gone = smoothstep(690.0, 560.0, length(c.xz));
   float halo = max(1.0 - length((q - vec2(0.0, 0.14))/vec2(0.52, 0.46)), 0.0);
   col += mix(top, vec3_splat(0.8), 0.35)*halo*halo*0.22*gone;
   vec3 glow = mix(top, vec3_splat(1.0), 0.18)*(dome*(0.42 + 0.40*ribs*smoothstep(0.2, 0.9, length(b/vec2(R, Hb)))) + rim*0.75)
@@ -388,12 +382,13 @@ vec3 pzSchool(vec3 col, vec3 sea, vec3 d, vec3 cam, float H, float t, vec2 start
   return mix(col, sea*0.55 + vec3(0.55,0.85,0.90)*(0.15 + flash), fish*0.85);
 }
 
-vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t) {
-  float cover = smoothstep(0.055, 0.26, d.y)*(1.0 - smoothstep(0.15, 0.85, pzNight(sun)));
-  if (d.y <= 0.0 || pzNight(sun) > 0.85) {
+vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t,
+             vec4 w0, vec4 w1, vec4 m0, vec4 m1, vec4 o0, vec4 p0a, vec4 s0, vec4 s1, vec4 u0, vec3 j0, vec3 j1, vec3 j2) {
+  float night = pzNight(sun);
+  float cover = smoothstep(0.055, 0.26, d.y)*(1.0 - smoothstep(0.15, 0.85, night));
+  if (cover <= 0.001) {
     return air;
   }
-  float night = pzNight(sun);
   float gold = pzGold(sun);
   vec3 bright = mix(vec3(0.07,0.62,0.78), vec3(0.34,0.44,0.62), gold);
   vec3 deep = mix(vec3(0.004,0.135,0.38), vec3(0.06,0.09,0.26), gold);
@@ -407,107 +402,90 @@ vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t) {
   vec2 p0 = cam.xz + d.xz*t0;
   vec2 g = pzSkyWaves(p0, t, t0);
   vec3 d1 = normalize(d + vec3(g.x, 0.0, g.y)*0.20);
-  d1 = normalize(vec3(d1.x, max(d1.y, 0.10), d1.z));
+  d1.y = max(d1.y, 0.10);
   float mu = clamp(dot(d1, sun), 0.0, 1.0);
   float mu0 = clamp(dot(d, sun), 0.0, 1.0);
 
-  // la superficie vista desde abajo: ventana de luz arriba, espejo oscuro hacia los lados
+  // superficie vista desde abajo
   vec2 bent = p0 + d1.xz*(820.0/d1.y);
-  bent += 190.0*vec2(pzNoise(bent/430.0 + t*0.03), pzNoise(bent/430.0 + 17.0 - t*0.03));
-  float web = pzWeb(bent/1500.0, t*0.20);
   float folds = pzNoise(bent/330.0 + t*0.04);
+  bent += 190.0*folds;
+  float web = pzWeb(bent/1500.0, t*0.20);
   float window_ = smoothstep(0.62, 1.12, d1.y + (folds - 0.5)*0.9 + 0.08*web);
   vec3 col = mix(deep, bright, 0.08 + 0.92*window_*(0.40 + 0.60*folds)) + bright*web*(0.10 + 0.55*window_);
   col *= 0.78 + 0.44*clamp(0.5 + g.x*1.6 + g.y*1.1, 0.0, 1.0);
   float m2 = mu*mu;
   float m14 = m2*m2*m2*m2*m2*m2*m2;
   float m42 = m14*m14*m14;
-  col += sunCol*(m14*0.40*(0.25 + web) + m42*0.75 + pow(mu, 260.0)*2.2);
-
-  // velos de luz turquesa a la deriva
-  vec2 pm = p0 + d.xz*(330.0/d.y) + t*5.0;
-  float veil = smoothstep(0.80, 1.0, 1.0 - abs(pzNoise(pm/520.0 + g*0.6)*2.0 - 1.0));
-  col += bright*veil*0.09*exp(-330.0/(d.y*1700.0));
+  col += sunCol*(m14*0.40*(0.25 + web) + m42*0.75 + m42*m42*m42*2.2);
 
   vec3 sea = mix(deep, bright, 0.25 + 0.45*window_);
   col = pzSchool(col, sea, d, cam, H, t, vec2(260.0, 300.0), 90.0, 130.0);
   col = pzSchool(col, sea, d, cam, H, t, vec2(950.0, 1000.0), 150.0, 110.0);
-  col = pzSchool(col, sea, d, cam, H, t, vec2(1200.0, 200.0), 60.0, 95.0);
-  vec4 ra = vec4_splat(0.0);
-  vec4 fa = vec4_splat(0.0);
-  vec4 rb = vec4_splat(0.0);
-  vec4 fb = vec4_splat(0.0);
-  float da = 100000.0;
-  float db = 100000.0;
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(150.0, 100.0), 0.4, 44.0, 170.0, 270.0, 0.0, 1.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(210.0, 195.0), 0.4, 44.0, 140.0, 110.0, 0.0, 1.4);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1050.0, 420.0), 2.6, 39.0, 240.0, 235.0, 0.0, 2.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(600.0, 1200.0), 4.4, 41.0, 190.0, 210.0, 0.0, 4.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1250.0, 1050.0), 1.3, 39.0, 220.0, 330.0, 4.0, 5.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(350.0, 900.0), 5.5, 39.0, 160.0, 270.0, 4.0, 6.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(900.0, 200.0), 3.5, 36.0, 90.0, 120.0, 4.0, 7.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(200.0, 600.0), 2.3, 36.0, 130.0, 105.0, 4.0, 7.6);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1100.0, 900.0), 0.9, 62.0, 120.0, 140.0, 1.0, 8.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1010.0, 830.0), 0.9, 62.0, 145.0, 117.0, 1.0, 8.3);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1080.0, 800.0), 0.9, 62.0, 100.0, 104.0, 1.0, 8.6);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(450.0, 1250.0), 2.0, 77.0, 90.0, 75.0, 2.0, 9.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(390.0, 1200.0), 2.0, 77.0, 105.0, 66.0, 2.0, 9.2);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(455.0, 1165.0), 2.0, 77.0, 75.0, 72.0, 2.0, 9.4);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(820.0, 480.0), 5.0, 77.0, 160.0, 70.0, 2.0, 9.7);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(760.0, 440.0), 5.0, 77.0, 185.0, 64.0, 2.0, 9.9);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(880.0, 430.0), 5.0, 77.0, 140.0, 78.0, 2.0, 10.1);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1300.0, 1300.0), 3.9, 49.0, 130.0, 120.0, 3.0, 10.5);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(100.0, 1300.0), 5.9, 49.0, 60.0, 100.0, 3.0, 11.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(700.0, 80.0), 1.1, 49.0, 200.0, 110.0, 3.0, 11.6);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(700.0, 600.0), 1.8, 23.0, 70.0, 70.0, 5.0, 12.0);
-  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1150.0, 250.0), 4.9, 23.0, 110.0, 62.0, 5.0, 13.0);
-  // primero el de atras, encima el de delante
-  for (int c = 0; c < 2; c++) {
-    float along = c == 0 ? db : da;
-    if (along < 99999.0) {
-      vec4 m = pzMarch(c == 0 ? rb : ra, c == 0 ? fb : fa, along, d, sun, bright, deep, sunCol, t, H);
-      col = mix(col, m.rgb, m.a);
-    }
+
+  #ifndef PZ_LIGERO
+  // animales: primero la prueba barata de cada uno, despues se dibuja solo el que toca el rayo
+  float best = 100000.0;
+  vec3 ro = vec3_splat(0.0);
+  vec3 rd = vec3_splat(0.0);
+  vec4 hit = vec4_splat(0.0);
+  vec4 who = vec4_splat(0.0);
+  pzPick(best, ro, rd, hit, who, d, w0, vec3(0.0, 0.0, 0.0), 320.0, 0.0, 1.0);
+  pzPick(best, ro, rd, hit, who, d, w0, vec3(60.0, -30.0, 75.0), 130.0, 0.0, 1.4);
+  pzPick(best, ro, rd, hit, who, d, w1, vec3(0.0, 0.0, 0.0), 260.0, 0.0, 4.0);
+  pzPick(best, ro, rd, hit, who, d, m0, vec3(0.0, 0.0, 0.0), 360.0, 4.0, 5.0);
+  pzPick(best, ro, rd, hit, who, d, m1, vec3(0.0, 0.0, 0.0), 145.0, 4.0, 7.0);
+  pzPick(best, ro, rd, hit, who, d, o0, vec3(0.0, 0.0, 0.0), 145.0, 1.0, 8.0);
+  pzPick(best, ro, rd, hit, who, d, o0, vec3(-95.0, 22.0, -70.0), 120.0, 1.0, 8.3);
+  pzPick(best, ro, rd, hit, who, d, p0a, vec3(0.0, 0.0, 0.0), 92.0, 2.0, 9.0);
+  pzPick(best, ro, rd, hit, who, d, p0a, vec3(-70.0, 16.0, -45.0), 82.0, 2.0, 9.2);
+  pzPick(best, ro, rd, hit, who, d, p0a, vec3(25.0, -18.0, -80.0), 78.0, 2.0, 9.4);
+  pzPick(best, ro, rd, hit, who, d, s0, vec3(0.0, 0.0, 0.0), 140.0, 3.0, 10.5);
+  pzPick(best, ro, rd, hit, who, d, s1, vec3(0.0, 0.0, 0.0), 115.0, 3.0, 11.0);
+  pzPick(best, ro, rd, hit, who, d, u0, vec3(0.0, 0.0, 0.0), 80.0, 5.0, 12.0);
+  if (best < 99999.0) {
+    vec4 m = pzMarch(ro, rd, hit, who, d, sun, bright, deep, sunCol, t, H);
+    col = mix(col, m.rgb, m.a);
   }
-  col = pzJelly(col, d, cam, H, t, vec2(330.0, 250.0), 0.7, 200.0, 360.0, vec3(1.00,0.16,0.52), vec3(0.52,0.20,1.00), 0.3);
-  col = pzJelly(col, d, cam, H, t, vec2(1000.0, 600.0), 2.9, 150.0, 260.0, vec3(0.10,0.72,1.00), vec3(0.62,0.25,1.00), 1.7);
-  col = pzJelly(col, d, cam, H, t, vec2(850.0, 1100.0), 4.1, 120.0, 190.0, vec3(1.00,0.42,0.08), vec3(1.00,0.12,0.42), 3.1);
-  col = pzJelly(col, d, cam, H, t, vec2(1300.0, 100.0), 5.3, 260.0, 340.0, vec3(0.50,0.18,1.00), vec3(0.10,0.70,1.00), 4.6);
-  col = pzJelly(col, d, cam, H, t, vec2(200.0, 1000.0), 1.9, 180.0, 240.0, vec3(0.12,1.00,0.56), vec3(0.10,0.50,1.00), 5.9);
+  #endif
 
-  // rayos de sol que salen de la zona del sol
-  vec3 sx = normalize(cross(vec3(0.0, 0.0, 1.0), sun));
-  vec2 ang = normalize(vec2(d.z, dot(d, sx)) + 0.00001);
-  float ray = pzNoise(ang*6.0 + t*0.25)*pzNoise(ang*13.0 - t*0.18);
-  col += mix(bright, sunCol, 0.45*mu0*mu0)*smoothstep(0.22, 0.65, ray)*(0.05 + 0.34*mu0*mu0*mu0*mu0)*(1.0 - rain)*(1.0 - night);
+  col = pzJelly(col, d, j0, t, 360.0, vec3(1.00,0.16,0.52), vec3(0.52,0.20,1.00), 0.3);
+  col = pzJelly(col, d, j1, t, 260.0, vec3(0.10,0.72,1.00), vec3(0.62,0.25,1.00), 1.7);
+  col = pzJelly(col, d, j2, t, 210.0, vec3(1.00,0.42,0.08), vec3(1.00,0.12,0.42), 3.1);
 
-  // reflejo de abajo: aire claro hacia el horizonte y manchas de tierra verde rizadas
-  float up = clamp(d.y + dot(g, normalize(d.xz + 0.00001))*0.35, 0.0, 1.0);
-  float f1 = 1.0 - up;
+  // rayos de sol (solo hacia el lado del sol)
+  if (mu0 > 0.35) {
+    vec3 sx = normalize(cross(vec3(0.0, 0.0, 1.0), sun));
+    vec2 ang = normalize(vec2(d.z, dot(d, sx)) + 0.00001);
+    float ray = smoothstep(0.45, 0.85, pzNoise(ang*9.0 + t*0.2));
+    float k = smoothstep(0.35, 1.0, mu0);
+    col += mix(bright, sunCol, 0.45*mu0*mu0)*ray*0.36*k*k*(1.0 - rain)*(1.0 - night);
+  }
+
+  // hacia el horizonte: aire claro y manchas de tierra verde
+  float f1 = 1.0 - clamp(d.y + dot(g, d.xz)*0.35, 0.0, 1.0);
   float fres = clamp(0.02 + 0.55*f1*f1*f1*f1*f1, 0.0, 1.0);
   col = mix(col, vec3(0.06,0.16,0.24)*(1.0 - 0.7*night) + air*0.25, fres);
-  vec2 pl = p0 + g*420.0;
-  float land = pzNoise(pl/420.0);
-  float curl = smoothstep(-1.2, 0.9, sin(dot(g, vec2(9.0, 7.0)) + land*11.0));
-  vec3 ground = mix(vec3(0.03,0.30,0.14), vec3(0.17,0.32,0.11), pzNoise(pl/130.0))*(1.0 - 0.75*night);
-  col = mix(col, ground, smoothstep(0.62, 0.80, land)*curl*0.40*smoothstep(0.15, 0.45, d.y));
-  // destellos en las ondas
-  vec3 gn = normalize(vec3(g.x, 0.22, g.y));
-  float glint = pow(clamp(dot(gn, normalize(vec3(sun.x, 0.5, sun.z) + d*0.2)), 0.0, 1.0), 24.0);
-  col += (sunCol*0.5 + bright*0.5)*glint*0.14*exp(-t0/1500.0);
+  if (d.y > 0.15 && d.y < 0.65) {
+    float land = pzNoise((p0 + g*420.0)/420.0);
+    float a = smoothstep(0.62, 0.80, land)*0.30*smoothstep(0.15, 0.45, d.y)*smoothstep(0.65, 0.45, d.y);
+    col = mix(col, vec3(0.08,0.30,0.13)*(1.0 - 0.75*night), a);
+  }
 
   col = mix(air, col, cover);
-  // cumulos esponjosos en la franja de aire junto al horizonte
-  if (d.y > 0.0 && d.y < 0.34) {
+  // cumulos blancos junto al horizonte
+  if (d.y < 0.22) {
     vec2 cq = normalize(d.xz + 0.00001)*7.0 + vec2(t*0.004, 0.0);
     float ch = d.y*22.0;
-    float puff = 0.50*pzNoise(cq + vec2(0.0, ch*0.5)) + 0.30*pzNoise(cq*2.6 + vec2(ch, 3.0)) + 0.20*pzNoise(cq*6.1 + vec2(5.0, ch*2.3));
+    float puff = 0.62*pzNoise(cq + vec2(0.0, ch*0.5)) + 0.38*pzNoise(cq*2.9 + vec2(ch, 3.0));
     float shape = puff - 0.47 - abs(d.y - 0.085)*2.3;
     float a = smoothstep(0.0, 0.07, shape)*(1.0 - 0.8*rain);
-    vec3 top = mix(vec3(1.02,1.02,1.04), vec3(1.12,0.70,0.52), gold);
-    vec3 low = mix(vec3(0.56,0.70,0.94), vec3(0.50,0.36,0.62), gold);
-    vec3 cloud = mix(low, top, smoothstep(0.0, 0.22, shape + (d.y - 0.085)*1.8))*(1.0 - 0.8*night);
-    col = mix(col, cloud, a*(1.0 - smoothstep(0.15, 0.85, night)));
+    if (a > 0.0) {
+      vec3 top = mix(vec3(1.02,1.02,1.04), vec3(1.12,0.70,0.52), gold);
+      vec3 low = mix(vec3(0.56,0.70,0.94), vec3(0.50,0.36,0.62), gold);
+      vec3 cloud = mix(low, top, smoothstep(0.0, 0.22, shape + (d.y - 0.085)*1.8))*(1.0 - 0.8*night);
+      col = mix(col, cloud, a*(1.0 - smoothstep(0.15, 0.85, night)));
+    }
   }
   return col;
 }
@@ -634,7 +612,16 @@ vec3 pzMotes(vec3 ro, vec3 dir, float maxDist, float t, bool sea) {
 }
 
 // cielo completo (por pixel)
+#ifdef PZ_OCEANO
+vec3 pzSky(vec3 d, vec3 sun, float rain, float t, vec3 cam,
+           vec4 w0, vec4 w1, vec4 m0, vec4 m1, vec4 o0, vec4 p0a, vec4 s0, vec4 s1, vec4 u0, vec3 j0, vec3 j1, vec3 j2) {
+  // el oceano tapa todo aqui arriba: no hace falta calcular el cielo de atras
+  if (pzNight(sun) < 0.15 && d.y > 0.30) {
+    return pzOcean(vec3(0.5,0.7,0.9), cam, d, sun, rain, t, w0, w1, m0, m1, o0, p0a, s0, s1, u0, j0, j1, j2);
+  }
+#else
 vec3 pzSky(vec3 d, vec3 sun, float rain, float t, vec3 cam) {
+#endif
   vec3 col = pzBase(d, sun, rain);
   float night = pzNight(sun)*(1.0 - rain);
   if (night > 0.0 && d.y > -0.05) {
@@ -658,8 +645,11 @@ vec3 pzSky(vec3 d, vec3 sun, float rain, float t, vec3 cam) {
     col += vec3(0.05,0.08,0.17)*exp(-r*r*40.0)*up;
   }
   #ifdef PZ_OCEANO
-    // las nubes quedan debajo del oceano: solo se ven en la franja de aire junto al horizonte
-    return pzOcean(pzClouds(col, d, sun, rain, t), cam, d, sun, rain, t);
+    // de dia las nubes las pone el oceano; las pintadas solo de noche
+    if (pzNight(sun) > 0.15) {
+      col = pzClouds(col, d, sun, rain, t);
+    }
+    return pzOcean(col, cam, d, sun, rain, t, w0, w1, m0, m1, o0, p0a, s0, s1, u0, j0, j1, j2);
   #else
     return pzClouds(col, d, sun, rain, t);
   #endif
