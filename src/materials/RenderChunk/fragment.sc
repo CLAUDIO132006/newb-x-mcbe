@@ -1,6 +1,7 @@
 $input v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
+#include <pez/opcion.sh>
 #include <pez/sueno.sh>
 
 uniform vec4 TimeOfDay;
@@ -213,6 +214,15 @@ void main() {
         float reach = length(v_position);
         diffuse.rgb += pzMotes(ro, v_position/max(reach, 0.001), min(reach, 60.0), t, under > 0.5)*open;
       }
+    }
+  #endif
+
+  #if defined(PZ_PRUEBA) && defined(TRANSPARENT) && !defined(SEASONS)
+    // prueba de orilla: cada color es un nivel distinto del dato que manda el juego
+    if (water > 0.9) {
+      float k = floor(v_color1.y*10.0);
+      vec3 band = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + k*0.17));
+      diffuse = vec4(band, 1.0);
     }
   #endif
 

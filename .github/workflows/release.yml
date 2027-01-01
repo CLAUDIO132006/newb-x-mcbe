@@ -18,7 +18,11 @@ jobs:
         python3 pescadito/empaquetar.py base
         echo "#define PZ_OCEANO 1" > include/pez/opcion.sh
         ./build.sh mats -p android -m Sky
-        python3 pescadito/empaquetar.py fin
+        python3 pescadito/empaquetar.py fin0
+        echo "#define PZ_PRUEBA 1" > include/pez/opcion.sh
+        ./build.sh mats -p android -m RenderChunk
+        python3 pescadito/empaquetar.py prueba
+        python3 pescadito/empaquetar.py zip
     - run: gh release create sueno-${{ github.run_number }} Sueno.mcpack --title "Newb x Sueno" --notes "Cielo y terreno propios. Base de mobs y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}
       env:
         GH_TOKEN: ${{ github.token }}

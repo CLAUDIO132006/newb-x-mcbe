@@ -100,7 +100,7 @@ void main() {
         f = 0.14 + 0.66*f*f*f;
         // el reflejo se calcula por pixel: posicion en el chunk y luz del cielo
         refl = vec4(a_position, sky);
-        info = vec4(rain, 0.0, 0.0, 0.0);
+        info = vec4(rain, a_color0.a, 0.0, 0.0);
         color.a = mix(color.a, 1.0, 0.5*f);
       }
     #endif
