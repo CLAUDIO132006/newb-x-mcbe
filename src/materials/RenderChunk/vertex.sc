@@ -5,6 +5,7 @@ $input a_color0, a_position, a_texcoord0, a_texcoord1
 $output v_color0, v_color1, v_fog, v_refl, v_texcoord0, v_lightmapUV, v_position, v_extra
 
 #include <bgfx_shader.sh>
+#include <pez/opcion.sh>
 #include <pez/sueno.sh>
 
 uniform vec4 RenderChunkFogAlpha;
@@ -66,7 +67,7 @@ void main() {
     float torch = uv1.x*uv1.x;
     vec3 amb = mix(vec3(0.66,0.74,0.92), vec3(0.56,0.52,0.82), gold);
     amb = mix(amb, vec3(0.16,0.24,0.52), night)*(1.0 - 0.3*rain);
-    #if !defined(TRANSPARENT) && !defined(RENDER_AS_BILLBOARDS)
+    #if !defined(PZ_OCEANO) && !defined(TRANSPARENT) && !defined(RENDER_AS_BILLBOARDS)
       // pasto y hojas mas oscuros de noche para que resalten las flores
       float tint = max(a_color0.r, max(a_color0.g, a_color0.b)) - min(a_color0.r, min(a_color0.g, a_color0.b));
       if (tint > 0.03 && !under) {

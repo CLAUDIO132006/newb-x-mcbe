@@ -26,14 +26,15 @@ if sys.argv[1] == 'base':
 sea = os.path.join(out, 'subpacks', 'oceano', 'renderer', 'materials')
 os.makedirs(sea)
 os.makedirs(os.path.join(out, 'subpacks', 'normal'))
-new = found()['Sky.material.bin']
-assert open(new, 'rb').read() != open(os.path.join(out, 'renderer', 'materials', 'Sky.material.bin'), 'rb').read()
-shutil.copy(new, sea)
+for n in ('Sky', 'RenderChunk', 'SunMoon'):
+    new = found()[n + '.material.bin']
+    assert open(new, 'rb').read() != open(os.path.join(out, 'renderer', 'materials', n + '.material.bin'), 'rb').read(), n
+    shutil.copy(new, sea)
 open(os.path.join(out, 'subpacks', 'normal', 'leer.txt'), 'w').write('Cielo normal')
 shutil.copy('pescadito/pack_icon.png', out)
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Port a Bedrock del shader Java SnyderX de MrSnyder12: galaxias, olas y brillos traducidos de su codigo.\nAdaptacion: Pescadito.\nTexturas de peces, renacuajo y champinaca: Mojang (bedrock-samples), solo con la marca de brillo.\nBase de mobs, objetos, lluvia, texturas de minerales y herramientas: Newb X Legacy de devendrn (MIT).\n')
-v = [1, 10, 0]
+v = [1, 11, 0]
 json.dump({
   'format_version': 2,
   'header': {'name': 'Newb x Sueno', 'description': 'Galaxias, auroras y flores que brillan. MB Loader.',

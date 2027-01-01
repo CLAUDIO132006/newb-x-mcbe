@@ -3,6 +3,7 @@ $input v_dir
 #include <bgfx_shader.sh>
 
 #ifndef INSTANCING
+  #include <pez/opcion.sh>
   #include <pez/sueno.sh>
   uniform vec4 TimeOfDay;
   uniform vec4 SunMoonColor;
@@ -10,6 +11,9 @@ $input v_dir
 #endif
 
 void main() {
+  #ifdef PZ_OCEANO
+    discard; // con el oceano no hay galaxias
+  #endif
   #ifndef INSTANCING
     vec3 d = normalize(v_dir);
     float show = pzNight(pzSunDir(TimeOfDay.x))*smoothstep(0.09, 0.24, d.y)*SunMoonColor.a;

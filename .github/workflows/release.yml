@@ -17,7 +17,7 @@ jobs:
         ./build.sh mats -p android -m Actor ActorGlint ActorMultiTexture Clouds EndSky ItemInHandColor ItemInHandColorGlint ItemInHandTextured RenderChunk Sky Stars SunMoon Weather
         python3 pescadito/empaquetar.py base
         echo "#define PZ_OCEANO 1" > include/pez/opcion.sh
-        ./build.sh mats -p android -m Sky
+        ./build.sh mats -p android -m Sky RenderChunk SunMoon
         python3 pescadito/empaquetar.py fin0
         python3 pescadito/empaquetar.py zip
     - run: gh release create sueno-${{ github.run_number }} Sueno.mcpack --title "Newb x Sueno" --notes "Cielo y terreno propios. Base de mobs y herramientas de Newb X Legacy (MIT)." --target ${{ github.sha }}

@@ -66,6 +66,7 @@ void main() {
     float hi = max(tex.r, max(tex.g, tex.b));
     float lo = min(tex.r, min(tex.g, tex.b));
     float sat = (hi - lo)/max(hi, 0.01);
+    #ifndef PZ_OCEANO
     #if defined(ALPHA_TEST) && !defined(SEASONS)
       // flores, hongos y corales: recortes sin tinte y de color vivo
       bool plain = abs(v_color1.r - v_color1.g) + abs(v_color1.g - v_color1.b) < 0.001;
@@ -85,6 +86,7 @@ void main() {
         emit += hue*night*(0.5 + 0.5*sin(t*3.0 + h*200.0))*0.9;
       }
     }
+    #endif
     // redes de luz sobre el fondo y plantas acuaticas que brillan
     if (under > 0.5) {
       if (n.y > 0.7) {
@@ -96,6 +98,7 @@ void main() {
         emit += tex*vec3(0.55,1.00,0.95)*(0.30 + 0.60*night);
       #endif
     }
+    #ifndef PZ_OCEANO
     // puntitos de colores fuera del agua: fijos y siempre encendidos (una sola consulta)
     if (night > 0.3 && under < 0.5 && nether < 0.5 && n.y > 0.7) {
       vec2 cell = wp.xz*1.5;
@@ -105,6 +108,7 @@ void main() {
         emit += hue*night*smoothstep(0.13, 0.04, length(fract(cell) - 0.5))*1.2;
       }
     }
+    #endif
     // fondo marino: puntos de luz
     if (under > 0.5 && n.y > 0.7) {
       vec2 cell = floor(wp.xz*4.0);
@@ -114,6 +118,19 @@ void main() {
         emit += mix(vec3(0.10,0.90,0.85), vec3(0.75,0.35,1.00), step(0.965, h))*smoothstep(0.45, 0.05, length(f))*(0.35 + 0.65*night);
       }
     }
+    #if defined(PZ_OCEANO) && !defined(SEASONS)
+      // ondas de agua en el piso: la luz del sol pasa por el oceano del cielo (skylight.glsl)
+      if (under < 0.5 && nether < 0.5 && night < 0.85 && v_extra.y > 0.0) {
+        float reach = length(v_position);
+        if (reach < 56.0) {
+          vec2 p = wp.xz + wp.y*0.5;
+          p += 1.4*vec2(sin(p.y*0.3926991 + t*0.25), cos(p.x*0.5890486 - t*0.21));
+          float web = pow(pzWeb(p/8.0, t*0.55 + 3.0)*2.4, 1.7);
+          float k = v_extra.y*(1.0 - smoothstep(0.15, 0.85, night))*smoothstep(56.0, 32.0, reach);
+          diffuse.rgb *= 1.0 + (min(web, 2.2)*0.62 - 0.12)*k*vec3(0.75,1.00,1.00);
+        }
+      }
+    #endif
     // grietas brillantes del nether en roca oscura rojiza
     if (nether > 0.5 && tex.r > 1.25*tex.g && hi < 0.62) {
       vec2 p = wp.xz*0.9 + wp.y*vec2(0.7, 0.5);
@@ -160,6 +177,7 @@ void main() {
         float s = max(dot(r, lightDir), 0.0);
         vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
         vec3 add = lightCol*pow(s, 120.0)*1.3;
+        #ifndef PZ_OCEANO
         if (dist < 48.0) {
           vec2 cell = v_refl.xz*2.0;
           float h = pzHash(floor(cell) + 7.0);
@@ -168,6 +186,7 @@ void main() {
             add += hue*smoothstep(0.16, 0.05, length(fract(cell) - 0.5))*smoothstep(48.0, 24.0, dist)*0.9;
           }
         }
+        #endif
         add *= open*(1.0 - rain);
         diffuse.rgb += add;
         diffuse.a = min(diffuse.a + max(add.r, max(add.g, add.b)), 1.0);

@@ -20,7 +20,7 @@ void main() {
     vec3 ro = mod(CameraPosition.xyz, vec3_splat(256.0));
     vec3 col;
     if (v_underwaterRainTimeDay.x < 0.5) {
-      col = pzSky(dir, sun, v_underwaterRainTimeDay.y, t);
+      col = pzSky(dir, sun, v_underwaterRainTimeDay.y, t, CameraPosition.xyz);
     } else {
       col = pzSeaColor(night, 0.7) + pzMotes(ro, dir, 40.0, t, true)*0.8;
     }
