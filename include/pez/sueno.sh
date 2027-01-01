@@ -122,91 +122,198 @@ vec2 pzSkyWaves(vec2 p, float t, float way) {
   return g*0.36;
 }
 
-float pzOval(vec2 p, vec2 r) { return (length(p/r) - 1.0)*min(r.x, r.y); }
-// aleta en flecha: x hacia delante, z hacia un lado (ya en valor absoluto)
-float pzFin(vec2 p, float span, float chord, float sweep) {
-  float s = clamp(p.y/span, 0.0, 1.0);
-  return max(abs(p.x + sweep*s*p.y) - chord*(1.0 - 0.8*s*s)*0.5, abs(p.y - span*0.5) - span*0.5);
+// ---- figuras 3D de los animales: copiadas de skyocean.glsl ----
+float pzFinShape(vec3 p, float span, float chord, float sweep, float thick) {      // p: x forward, y through the fin, z along it
+    float s = clamp(p.z / span, 0.0, 1.0);
+    float c = chord * (1.0 - 0.80 * s * s) * 0.5;
+    vec3 q = vec3(abs(p.x + sweep * pow(s, 1.4) * span) - c, abs(p.y) - thick * (1.0 - 0.75 * s), abs(p.z - span * 0.5) - span * 0.5);
+    return (length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0)) * 0.75;
+}
+float pzBlend(float a, float b, float k) { float h = max(k - abs(a - b), 0.0) / k; return min(a, b) - h * h * k * 0.25; }
+float pzLimb(vec3 p, vec3 a, vec3 b, float r) { vec3 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)) - r; }
+
+// Distance to an animal of length 1 that looks along +x, with y up. ph: phase of its stroke.
+float pzAnimalShape(vec3 p, int kind, float ph) {
+    if (kind == 4) {                                                             // manta ray: beating wings
+        float z = abs(p.z), w = clamp(z / 0.56, 0.0, 1.0);
+        p.y -= 0.17 * w * w * sin(ph - w * 1.5) + 0.03 * sin(ph + 0.6);
+        float c = 0.24 * pow(1.0 - w, 0.75) + 0.004;
+        vec3 q = vec3(abs(p.x - 0.12 + 0.30 * w * w) - c, abs(p.y) - 0.050 * pow(1.0 - w, 1.3) - 0.003, z - 0.56);
+        float d = (length(max(q, 0.0)) + min(max(q.x, max(q.y, q.z)), 0.0)) * 0.6;
+        d = pzBlend(d, pzLimb(p, vec3(-0.10, 0.0, 0.0), vec3(-0.50, 0.01, 0.02 * sin(ph)), 0.007), 0.03);
+        return pzBlend(d, pzLimb(vec3(p.x, p.y, z), vec3(0.32, 0.0, 0.075), vec3(0.42, -0.02, 0.060), 0.013), 0.04);
+    }
+    if (kind == 5) {                                                             // turtle
+        vec3 e = vec3(0.29, 0.105, 0.225);
+        vec3 s = p - vec3(-0.03, 0.0, 0.0);
+        s.y *= s.y < 0.0 ? 1.8 : 1.0;
+        float d = (length(s / e) - 1.0) * 0.105;
+        d = pzBlend(d, pzLimb(p, vec3(0.22, 0.0, 0.0), vec3(0.37, 0.015, 0.0), 0.050), 0.04);
+        float flap = sin(ph), z = abs(p.z);
+        vec3 a = vec3(p.x - 0.17, p.y + 0.02 - flap * 0.45 * max(z - 0.13, 0.0), z - 0.12);
+        d = min(d, pzFinShape(a, 0.36, 0.15, 0.55 + 0.25 * cos(ph), 0.017));
+        return min(d, pzFinShape(vec3(p.x + 0.25, p.y + 0.02, z - 0.08), 0.15, 0.12, 0.9, 0.014));
+    }
+    //                       humpback                      orca                          dolphin                       shark
+    vec4 body = kind == 0 ? vec4(0.105, 0.36, 0.80, 0.02) : kind == 1 ? vec4(0.105, 0.40, 0.72, 0.13) : kind == 2 ? vec4(0.085, 0.38, 0.75, 0.085) : vec4(0.084, 0.37, 0.98, 0.120);      // girth, widest at, bluntness, dorsal fin
+    vec4 fins = kind == 0 ? vec4(0.29, 0.085, 0.45, 0.17) : kind == 1 ? vec4(0.135, 0.095, 0.40, 0.14) : kind == 2 ? vec4(0.120, 0.065, 0.80, 0.125) : vec4(0.185, 0.090, 0.75, 0.17);   // chest fins: length, width, sweep; tail
+    float u = 0.5 - p.x, farU = clamp(u, 0.0, 1.05);
+    float bend = pow(farU, 1.7) * sin(ph - farU * 2.6);
+    if (kind == 3) p.z -= 0.075 * bend; else p.y -= (kind == 2 ? 0.080 : 0.062) * bend - 0.02 * sin(ph) * (1.0 - farU);
+    float r = body.x * pow(max(sin(3.14159265 * pow(clamp(u, 0.0, 1.0), -0.6931 / log(body.y))), 0.0), body.z) + 0.009 * smoothstep(0.0, 0.1, u);
+    float d = (length(vec2(p.y * (p.y < 0.0 ? 1.10 : 1.0), p.z)) - r) * 0.72;
+    float over = max(abs(p.x) - 0.5, 0.0);
+    if (over > 0.0) d = length(vec2(max(d, 0.0), over));
+    if (kind == 2) d = pzBlend(d, pzLimb(p, vec3(0.44, -0.012, 0.0), vec3(0.535, -0.020, 0.0), 0.013), 0.03);
+    if (kind == 0) d = pzBlend(d, pzLimb(p, vec3(0.25, -0.025, 0.0), vec3(0.47, -0.012, 0.0), 0.042), 0.05);                      // the heavy jaw
+    // Chest fins, pointing out and a little down.
+    float z = abs(p.z), outZ = z - body.x * 0.62;
+    float droop = kind == 0 ? 0.35 + 0.18 * sin(ph * 1.0 + 1.0) : 0.55;
+    vec3 a = vec3(p.x - (kind == 0 ? 0.20 : 0.21), p.y + 0.030 + droop * max(outZ, 0.0), outZ);
+    d = pzBlend(d, pzFinShape(a, fins.x, fins.y, fins.z, 0.011), 0.025);
+    // Fin on the back.
+    vec3 b = vec3(p.x - (kind == 0 ? -0.18 : 0.05), p.z, p.y - body.x * (kind == 0 ? 0.62 : 0.82));
+    d = pzBlend(d, pzFinShape(b, body.w, kind == 0 ? 0.07 : 0.115, kind == 1 ? 0.45 : 0.80, 0.009), 0.018);
+    // Tail: upright in sharks, flat in whales and dolphins.
+    vec3 t = kind == 3 ? vec3(p.x + 0.455, p.z, p.y) : vec3(p.x + 0.455, p.y, p.z);
+    float up = kind == 3 && t.z < 0.0 ? 0.62 : 1.0;
+    t.z = abs(t.z);
+    return pzBlend(d, pzFinShape(t, fins.w * up, 0.10, 0.72, 0.010), 0.020);
 }
 
-// silueta vista desde abajo, largo 1. kind: 0 ballena, 1 mantarraya, 2 tortuga, 3 delfin, 4 orca, 5 tiburon
-float pzShape(vec2 q, int kind, float ph) {
+// color de cada animal (animalColor del original)
+vec3 pzSkin(vec3 p, vec3 n, int kind, float seed) {
+  float under = smoothstep(0.25, -0.45, n.y + p.y*4.0);
+  float spots = pzNoise(p.xz*34.0 + p.y*17.0 + seed);
+  float fine = pzNoise(p.xz*90.0 + p.y*41.0 + seed);
+  if (kind == 0) {
+    vec3 c = mix(vec3(0.035,0.050,0.070), vec3(0.42,0.48,0.50), under*smoothstep(0.30, 0.62, spots + 0.22));
+    if (abs(p.z) > 0.09) {
+      c = mix(c, vec3(0.52,0.57,0.58), under*0.8);
+    }
+    float groove = 0.5 + 0.5*cos(atan2(p.z, -p.y)*34.0);
+    c *= 1.0 - 0.55*groove*groove*groove*under*smoothstep(0.02, 0.12, p.x)*smoothstep(0.10, 0.07, abs(p.z));
+    return c*(0.75 + 0.5*fine);
+  }
   if (kind == 1) {
-    float z = abs(q.y)*(1.0 + 0.16*sin(ph));
-    float w = clamp(z/0.56, 0.0, 1.0);
-    float c = 0.24*pow(1.0 - w, 0.75) + 0.004;
-    float d = max(abs(q.x - 0.12 + 0.30*w*w) - c, z - 0.56);
-    d = min(d, max(abs(q.y - 0.02*sin(ph)*q.x) - 0.006, abs(q.x + 0.33) - 0.22));
-    return min(d, pzOval(vec2(q.x - 0.37, abs(q.y) - 0.068), vec2(0.065, 0.016)));
+    float white = smoothstep(-0.030, -0.040, p.y - 0.030*smoothstep(-0.05, -0.25, p.x))*step(abs(p.z), 0.085)*smoothstep(-0.36, -0.30, p.x);
+    white = max(white, smoothstep(1.0, 0.8, length((vec3(p.x, p.y, abs(p.z)) - vec3(0.31,0.030,0.062))/vec3(0.050,0.018,0.05))));
+    return mix(vec3(0.010,0.013,0.018), vec3_splat(0.72), white);
   }
   if (kind == 2) {
-    float z = abs(q.y);
-    float d = min(pzOval(q + vec2(0.03, 0.0), vec2(0.29, 0.225)), pzOval(q - vec2(0.33, 0.0), vec2(0.085, 0.055)));
-    float flap = 0.55 + 0.35*sin(ph);
-    d = min(d, pzFin(vec2(q.x - 0.15, z - 0.12), 0.36, 0.15, flap));
-    return min(d, pzFin(vec2(q.x + 0.24, z - 0.09), 0.17, 0.11, 0.9));
+    return mix(vec3(0.085,0.120,0.160), vec3(0.56,0.58,0.58), smoothstep(0.010, -0.030, p.y + 0.015*sin(p.x*14.0)))*(0.9 + 0.2*fine);
   }
-  // ballena, orca, delfin, tiburon
-  float u = clamp(0.5 - q.x, 0.0, 1.0);
-  q.y -= 0.045*sin(ph - u*2.6)*u*u;
-  float z = abs(q.y);
-  float girth = kind == 0 ? 0.125 : (kind == 4 ? 0.115 : (kind == 3 ? 0.090 : 0.080));
-  float r = girth*sqrt(max(sin(3.1415927*pow(u, 0.75)), 0.0)) + 0.012*step(u, 0.95);
-  float d = max(z - r, abs(q.x) - 0.5);
-  float finLen = kind == 0 ? 0.29 : (kind == 5 ? 0.19 : 0.13);
-  d = min(d, pzFin(vec2(q.x - 0.18, z - girth*0.5), finLen, 0.095, kind == 0 ? 0.50 : 0.80));
-  float tail = kind == 5 ? 0.06 : 0.17;
-  return min(d, pzFin(vec2(q.x + 0.43, z), tail, 0.10, 0.70));
+  if (kind == 3) {
+    return mix(vec3(0.095,0.120,0.135), vec3(0.62,0.63,0.60), smoothstep(-0.006, -0.018, p.y + 0.012*(spots - 0.5)))*(0.85 + 0.3*fine);
+  }
+  if (kind == 4) {
+    return mix(vec3(0.020,0.026,0.036), vec3(0.60,0.62,0.62), under*smoothstep(0.62, 0.42, spots*0.4 + abs(p.z)*0.9));
+  }
+  float plate = smoothstep(0.35, 0.60, pzNoise(p.xz*15.0));
+  bool shell = length((p - vec3(-0.03,0.0,0.0)).xz/vec2(0.285,0.22)) < 1.0;
+  vec3 c = shell ? mix(vec3(0.30,0.27,0.14), vec3(0.150,0.085,0.030), plate) : mix(vec3(0.40,0.38,0.24), vec3(0.10,0.12,0.07), plate);
+  return mix(c, vec3(0.62,0.56,0.36), under*0.8);
 }
 
-// un animal que nada en linea recta con vaiven (como swim() del original). Vueltas enteras por hora: sin saltos
-vec3 pzAnimal(vec3 col, vec3 sea, vec3 d, vec3 cam, float H, float t, vec2 start, float head, float speed, float y, float len, int kind, float seed) {
+// donde esta cada animal. Se guardan solo los dos mas cercanos que toca este rayo.
+// ra/rb: posicion desde la camara y largo. fa/fb: direccion y tipo
+void pzPick(inout vec4 ra, inout vec4 fa, inout float da, inout vec4 rb, inout vec4 fb, inout float db,
+            vec3 d, vec3 cam, float H, float t, vec2 start, float head, float speed, float y, float len, float kind, float seed) {
   vec2 f = vec2(cos(head), sin(head));
-  vec2 s = vec2(-f.y, f.x);
-  float a = t*0.0017453*(20.0 + mod(seed*7.0, 25.0)) + seed;
-  vec2 at = start + f*(speed*0.5555556*t) + s*(150.0*sin(a));
-  at = mod(at - cam.xz + 1000.0, 2000.0) - 1000.0;
-  float h = H + y + 55.0*sin(a*2.0 + seed);
-  float tp = h/d.y;
-  vec2 q = d.xz*tp - at;
-  if (dot(q, q) > len*len*0.40) {
-    return col;
+  vec2 side = vec2(-f.y, f.x);
+  float w = 0.0017453*(20.0 + mod(seed*7.0, 25.0));
+  float a = t*w + seed;
+  vec2 at = start + f*(speed*0.3888889*t) + side*(150.0*sin(a));
+  at = mod(at - cam.xz + 700.0, 1400.0) - 700.0;
+  vec3 A = vec3(at.x, H + y + 55.0*sin(a*1.4 + seed), at.y);
+  float size = len*1.18;
+  float along = dot(A, d);
+  if (along <= 0.0 || along >= db || dot(A, A) - along*along > size*size*0.33 || length(at) > 690.0) {
+    return;
   }
-  f = normalize(f + s*(0.5*cos(a)));
-  vec2 m = vec2(dot(q, f), dot(q, vec2(-f.y, f.x)))/len;
-  float stroke = kind == 0 ? 0.9 : (kind == 1 ? 0.65 : (kind == 2 ? 1.3 : 3.0));
-  float sd = pzShape(m, kind, t*stroke + seed);
-  float px = 0.0025*tp/(len*max(d.y, 0.25));
-  float cover = smoothstep(px, -px, sd)*smoothstep(990.0, 800.0, length(at));
-  if (cover <= 0.0) {
-    return col;
+  vec2 v = f*(speed*0.3888889) + side*(150.0*w*cos(a));
+  vec4 r = vec4(A, size);
+  vec4 fw = vec4(normalize(vec3(v.x, 55.0*1.4*w*cos(a*1.4 + seed), v.y)), kind);
+  if (along < da) {
+    rb = ra;
+    fb = fa;
+    db = da;
+    ra = r;
+    fa = fw;
+    da = along;
+  } else {
+    rb = r;
+    fb = fw;
+    db = along;
   }
-  float n = pzNoise(m*22.0 + seed);
-  vec3 skin = mix(vec3(0.05,0.11,0.17), vec3(0.22,0.33,0.40), n);
-  if (kind == 0) {
-    skin = mix(skin, vec3(0.42,0.52,0.56), smoothstep(0.55, 0.75, pzNoise(m*9.0 + 3.0))*smoothstep(-0.15, 0.25, m.x));
-    skin *= 1.0 - 0.30*smoothstep(0.3, 0.9, cos(m.y*150.0))*step(0.05, m.x)*step(abs(m.y), 0.08);
-  } else if (kind == 1) {
-    skin = mix(vec3(0.42,0.56,0.62), vec3(0.10,0.17,0.25), smoothstep(0.40, 0.85, n*0.6 + abs(m.y)*0.9));
-  } else if (kind == 2) {
-    skin = mix(vec3(0.22,0.27,0.14), vec3(0.08,0.09,0.05), smoothstep(0.40, 0.60, pzNoise(m*13.0)));
-  } else if (kind == 4) {
-    float white = max(smoothstep(1.15, 0.75, length(vec2(m.x - 0.08, m.y)/vec2(0.26, 0.045))), smoothstep(1.15, 0.75, length(vec2(m.x - 0.33, abs(m.y) - 0.060)/vec2(0.055, 0.025))));
-    skin = mix(vec3(0.01,0.02,0.035), vec3(0.62,0.72,0.75), white);
-  } else if (kind == 3 || kind == 5) {
-    skin = mix(skin, vec3(0.40,0.52,0.58), 0.45*smoothstep(0.06, 0.0, abs(m.y)));
-  }
-  // cuanto mas lejos, mas se tine del color del agua
-  float water = 0.18 + 0.50*(1.0 - exp(-(tp - H/d.y*0.6)/900.0));
-  return mix(col, mix(skin, sea, clamp(water, 0.0, 0.80)), cover);
 }
+
+// marcha sobre la figura 3D y la ilumina como el original
+vec4 pzMarch(vec4 r, vec4 fw, float along, vec3 d, vec3 sun, vec3 bright, vec3 deep, vec3 sunCol, float t, float H) {
+  int kind = int(fw.w + 0.5);
+  float len = r.w;
+  float seed = fract(len*0.137)*37.0;
+  vec3 f = fw.xyz;
+  vec3 s0 = normalize(cross(f, vec3(0.0, 1.0, 0.0)));
+  vec3 u0 = cross(s0, f);
+  vec3 up = normalize(u0 + s0*(0.35*sin(t*0.21 + seed)));
+  vec3 side = cross(f, up);
+  vec3 ro = vec3(-dot(r.xyz, f), -dot(r.xyz, up), -dot(r.xyz, side))/len;
+  vec3 rd = vec3(dot(d, f), dot(d, up), dot(d, side));
+  // frecuencia de nado de cada especie
+  float stroke = kind == 0 ? 0.9 : (kind == 1 ? 2.1 : (kind == 2 ? 4.2 : (kind == 3 ? 2.2 : (kind == 4 ? 1.0 : 1.35))));
+  float ph = mod(t*stroke + seed, 6.2831853);
+  float s = along/len - 0.6;
+  float end = along/len + 0.6;
+  float px = 0.0022*along/len;
+  float near = 1000.0;
+  float at = s;
+  for (int k = 0; k < 24; k++) {
+    float h = pzAnimalShape(ro + rd*s, kind, ph);
+    if (h < near) {
+      near = h;
+      at = s;
+    }
+    if (h < px*0.5 || s > end) {
+      break;
+    }
+    s += max(h, 0.003);
+  }
+  float cover = clamp(1.35 - near/px, 0.0, 1.0)*smoothstep(690.0, 560.0, length(r.xz));
+  if (cover <= 0.01) {
+    return vec4_splat(0.0);
+  }
+  vec3 p = ro + rd*at;
+  float e = max(0.004, px);
+  float d0 = pzAnimalShape(p, kind, ph);
+  vec3 n = normalize(vec3(pzAnimalShape(p + vec3(e, 0.0, 0.0), kind, ph),
+                          pzAnimalShape(p + vec3(0.0, e, 0.0), kind, ph),
+                          pzAnimalShape(p + vec3(0.0, 0.0, e), kind, ph)) - d0);
+  vec3 albedo = pzSkin(p, n, kind, seed);
+  vec3 N = f*n.x + up*n.y + side*n.z;
+  vec3 W = (f*p.x + up*p.y + side*p.z)*len;
+  float web = pzWeb((W.xz + W.y*0.4)/75.0 + seed*0.13, t*0.6);
+  // luz de la superficie, azul por todos lados y verde de la tierra por debajo
+  float g = clamp(0.30 - 0.70*N.y, 0.0, 1.0);
+  vec3 light = bright*(0.30 + 0.45*N.y + 0.15*N.y*N.y) + deep*1.2 + vec3(0.26,0.34,0.24)*g*sqrt(g)*(0.6 + 0.8*web);
+  light += sunCol*max(dot(N, normalize(sun + vec3(0.0, 0.35, 0.0))), 0.0)*(0.70 + 2.2*web);
+  float rim = clamp(1.0 + dot(N, d), 0.0, 1.0);
+  vec3 c = albedo*light + bright*0.35*rim*rim*rim*(0.35 + 0.65*clamp(N.y + 0.4, 0.0, 1.0));
+  // el agua de en medio
+  float way = max(along - H/d.y, 0.0);
+  vec3 fall = exp(-way*vec3(1.0/420.0, 1.0/1150.0, 1.0/1500.0)*0.55);
+  c = c*fall + deep*1.4*(1.0 - exp(-way*vec3(1.0/420.0, 1.0/1150.0, 1.0/1500.0)*0.6));
+  return vec4(sqrt(max(c, vec3_splat(0.0))), cover);
+}
+
+float pzOval(vec2 p, vec2 r) { return (length(p/r) - 1.0)*min(r.x, r.y); }
 
 // medusa de cristal: campana que late, cuatro aros, brazos y tentaculos con luz que baja
 vec3 pzJelly(vec3 col, vec3 d, vec3 cam, float H, float t, vec2 start, float head, float y, float len, vec3 top, vec3 low, float seed) {
   vec2 f = vec2(cos(head), sin(head));
   float a = t*0.0017453*(25.0 + mod(seed*7.0, 20.0)) + seed;
-  vec2 at = start + f*(2.7777778*t) + vec2(-f.y, f.x)*(90.0*sin(a));
-  at = mod(at - cam.xz + 1000.0, 2000.0) - 1000.0;
+  vec2 at = start + f*(1.9444444*t) + vec2(-f.y, f.x)*(90.0*sin(a));
+  at = mod(at - cam.xz + 700.0, 1400.0) - 700.0;
   vec3 c = vec3(at.x, H + y + 60.0*sin(a*2.0), at.y);
   float dist = length(c);
   vec3 cd = c/dist;
@@ -251,17 +358,19 @@ vec3 pzJelly(vec3 col, vec3 d, vec3 cam, float H, float t, vec2 start, float hea
       strings = smoothstep(max(0.0065, px), 0.0, line_)*(1.0 - 0.7*down);
     }
   }
-  float gone = smoothstep(990.0, 800.0, length(at));
-  vec3 glow = top*(dome*(0.30 + 0.35*ribs*smoothstep(0.2, 0.9, length(b/vec2(R, Hb)))) + rim*0.75)
+  float gone = smoothstep(690.0, 560.0, length(at));
+  float halo = max(1.0 - length((q - vec2(0.0, 0.14))/vec2(0.52, 0.46)), 0.0);
+  col += mix(top, vec3_splat(0.8), 0.35)*halo*halo*0.22*gone;
+  vec3 glow = mix(top, vec3_splat(1.0), 0.18)*(dome*(0.42 + 0.40*ribs*smoothstep(0.2, 0.9, length(b/vec2(R, Hb)))) + rim*0.75)
             + mix(top, vec3(1.0,0.92,0.80), 0.55)*ring*0.95
             + mix(top, low, down)*(arms*(0.55 + 0.6*run) + strings*(0.55 + 0.9*run));
-  float body = clamp(dome*0.45 + rim*0.4 + ring + arms*0.55 + strings*0.6, 0.0, 0.85)*gone;
+  float body = clamp(dome*0.58 + rim*0.4 + ring + arms*0.55 + strings*0.6, 0.0, 0.85)*gone;
   return col*(1.0 - body) + glow*gone;
 }
 
 // banco de peces girando en circulo
 vec3 pzSchool(vec3 col, vec3 sea, vec3 d, vec3 cam, float H, float t, vec2 start, float y, float R) {
-  vec2 at = mod(start + vec2(2.2222222, 0.0)*t - cam.xz + 1000.0, 2000.0) - 1000.0;
+  vec2 at = mod(start + vec2(1.5555556, 0.0)*t - cam.xz + 700.0, 1400.0) - 700.0;
   float tp = (H + y)/d.y;
   vec2 q = d.xz*tp - at;
   float r = length(q);
@@ -273,14 +382,15 @@ vec3 pzSchool(vec3 col, vec3 sea, vec3 d, vec3 cam, float H, float t, vec2 start
   vec2 cell = vec2(a - floor(a) - 0.5, (r/R - 0.35)*5.5 - lane - 0.5);
   float h = pzHash(vec2(mod(floor(a), 24.0), lane));
   cell.y += (h - 0.5)*0.5 + 0.08*sin(t*8.0 + h*30.0)*(0.5 - cell.x);
-  float fish = smoothstep(0.16, 0.06, length(cell*vec2(0.45, 1.0)))*step(0.25, h)*smoothstep(990.0, 800.0, length(at));
+  float tail = step(-0.46, cell.x)*step(cell.x, -0.22)*step(abs(cell.y), (-0.20 - cell.x)*0.9);
+  float fish = max(smoothstep(0.22, 0.14, length(cell*vec2(0.62, 1.0) - vec2(0.03, 0.0))), tail)*step(0.12, h)*smoothstep(690.0, 560.0, length(at));
   float flash = pow(0.5 + 0.5*sin(t*0.9 + h*40.0), 6.0);
   return mix(col, sea*0.55 + vec3(0.55,0.85,0.90)*(0.15 + flash), fish*0.85);
 }
 
 vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t) {
   float cover = smoothstep(0.055, 0.26, d.y)*(1.0 - smoothstep(0.15, 0.85, pzNight(sun)));
-  if (cover <= 0.001) {
+  if (d.y <= 0.0 || pzNight(sun) > 0.85) {
     return air;
   }
   float night = pzNight(sun);
@@ -320,29 +430,50 @@ vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t) {
   col += bright*veil*0.09*exp(-330.0/(d.y*1700.0));
 
   vec3 sea = mix(deep, bright, 0.25 + 0.45*window_);
-  col = pzSchool(col, sea, d, cam, H, t, vec2(260.0, 300.0), 90.0, 120.0);
-  col = pzSchool(col, sea, d, cam, H, t, vec2(1300.0, 1450.0), 170.0, 95.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(150.0, 100.0), 0.4, 30.0, 170.0, 270.0, 0, 1.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(210.0, 195.0), 0.4, 30.0, 140.0, 115.0, 0, 1.4);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1250.0, 420.0), 2.6, 27.0, 240.0, 235.0, 0, 2.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(600.0, 1500.0), 4.4, 29.0, 190.0, 210.0, 0, 4.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1750.0, 1050.0), 1.3, 27.0, 220.0, 350.0, 1, 5.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(350.0, 900.0), 5.5, 27.0, 160.0, 280.0, 1, 6.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(900.0, 200.0), 3.5, 25.0, 100.0, 125.0, 1, 7.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1100.0, 900.0), 0.9, 43.0, 120.0, 150.0, 4, 8.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1010.0, 830.0), 0.9, 43.0, 145.0, 125.0, 4, 8.3);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(450.0, 1750.0), 2.0, 54.0, 90.0, 82.0, 3, 9.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(390.0, 1700.0), 2.0, 54.0, 105.0, 74.0, 3, 9.2);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(455.0, 1665.0), 2.0, 54.0, 75.0, 68.0, 3, 9.4);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1500.0, 1700.0), 3.9, 34.0, 130.0, 115.0, 5, 10.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(100.0, 1300.0), 5.9, 34.0, 60.0, 95.0, 5, 11.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(700.0, 600.0), 1.8, 16.0, 70.0, 75.0, 2, 12.0);
-  col = pzAnimal(col, sea, d, cam, H, t, vec2(1600.0, 250.0), 4.9, 16.0, 110.0, 66.0, 2, 13.0);
+  col = pzSchool(col, sea, d, cam, H, t, vec2(260.0, 300.0), 90.0, 130.0);
+  col = pzSchool(col, sea, d, cam, H, t, vec2(950.0, 1000.0), 150.0, 110.0);
+  col = pzSchool(col, sea, d, cam, H, t, vec2(1200.0, 200.0), 60.0, 95.0);
+  vec4 ra = vec4_splat(0.0);
+  vec4 fa = vec4_splat(0.0);
+  vec4 rb = vec4_splat(0.0);
+  vec4 fb = vec4_splat(0.0);
+  float da = 100000.0;
+  float db = 100000.0;
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(150.0, 100.0), 0.4, 44.0, 170.0, 270.0, 0.0, 1.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(210.0, 195.0), 0.4, 44.0, 140.0, 110.0, 0.0, 1.4);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1050.0, 420.0), 2.6, 39.0, 240.0, 235.0, 0.0, 2.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(600.0, 1200.0), 4.4, 41.0, 190.0, 210.0, 0.0, 4.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1250.0, 1050.0), 1.3, 39.0, 220.0, 330.0, 4.0, 5.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(350.0, 900.0), 5.5, 39.0, 160.0, 270.0, 4.0, 6.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(900.0, 200.0), 3.5, 36.0, 90.0, 120.0, 4.0, 7.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(200.0, 600.0), 2.3, 36.0, 130.0, 105.0, 4.0, 7.6);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1100.0, 900.0), 0.9, 62.0, 120.0, 140.0, 1.0, 8.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1010.0, 830.0), 0.9, 62.0, 145.0, 117.0, 1.0, 8.3);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1080.0, 800.0), 0.9, 62.0, 100.0, 104.0, 1.0, 8.6);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(450.0, 1250.0), 2.0, 77.0, 90.0, 75.0, 2.0, 9.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(390.0, 1200.0), 2.0, 77.0, 105.0, 66.0, 2.0, 9.2);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(455.0, 1165.0), 2.0, 77.0, 75.0, 72.0, 2.0, 9.4);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(820.0, 480.0), 5.0, 77.0, 160.0, 70.0, 2.0, 9.7);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(760.0, 440.0), 5.0, 77.0, 185.0, 64.0, 2.0, 9.9);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(880.0, 430.0), 5.0, 77.0, 140.0, 78.0, 2.0, 10.1);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1300.0, 1300.0), 3.9, 49.0, 130.0, 120.0, 3.0, 10.5);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(100.0, 1300.0), 5.9, 49.0, 60.0, 100.0, 3.0, 11.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(700.0, 80.0), 1.1, 49.0, 200.0, 110.0, 3.0, 11.6);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(700.0, 600.0), 1.8, 23.0, 70.0, 70.0, 5.0, 12.0);
+  pzPick(ra, fa, da, rb, fb, db, d, cam, H, t, vec2(1150.0, 250.0), 4.9, 23.0, 110.0, 62.0, 5.0, 13.0);
+  // primero el de atras, encima el de delante
+  for (int c = 0; c < 2; c++) {
+    float along = c == 0 ? db : da;
+    if (along < 99999.0) {
+      vec4 m = pzMarch(c == 0 ? rb : ra, c == 0 ? fb : fa, along, d, sun, bright, deep, sunCol, t, H);
+      col = mix(col, m.rgb, m.a);
+    }
+  }
   col = pzJelly(col, d, cam, H, t, vec2(330.0, 250.0), 0.7, 200.0, 360.0, vec3(1.00,0.16,0.52), vec3(0.52,0.20,1.00), 0.3);
-  col = pzJelly(col, d, cam, H, t, vec2(1500.0, 600.0), 2.9, 150.0, 260.0, vec3(0.10,0.72,1.00), vec3(0.62,0.25,1.00), 1.7);
-  col = pzJelly(col, d, cam, H, t, vec2(850.0, 1250.0), 4.1, 120.0, 190.0, vec3(1.00,0.42,0.08), vec3(1.00,0.12,0.42), 3.1);
-  col = pzJelly(col, d, cam, H, t, vec2(1850.0, 1600.0), 5.3, 260.0, 340.0, vec3(0.50,0.18,1.00), vec3(0.10,0.70,1.00), 4.6);
-  col = pzJelly(col, d, cam, H, t, vec2(200.0, 1600.0), 1.9, 180.0, 240.0, vec3(0.12,1.00,0.56), vec3(0.10,0.50,1.00), 5.9);
+  col = pzJelly(col, d, cam, H, t, vec2(1000.0, 600.0), 2.9, 150.0, 260.0, vec3(0.10,0.72,1.00), vec3(0.62,0.25,1.00), 1.7);
+  col = pzJelly(col, d, cam, H, t, vec2(850.0, 1100.0), 4.1, 120.0, 190.0, vec3(1.00,0.42,0.08), vec3(1.00,0.12,0.42), 3.1);
+  col = pzJelly(col, d, cam, H, t, vec2(1300.0, 100.0), 5.3, 260.0, 340.0, vec3(0.50,0.18,1.00), vec3(0.10,0.70,1.00), 4.6);
+  col = pzJelly(col, d, cam, H, t, vec2(200.0, 1000.0), 1.9, 180.0, 240.0, vec3(0.12,1.00,0.56), vec3(0.10,0.50,1.00), 5.9);
 
   // rayos de sol que salen de la zona del sol
   vec3 sx = normalize(cross(vec3(0.0, 0.0, 1.0), sun));
@@ -365,7 +496,20 @@ vec3 pzOcean(vec3 air, vec3 cam, vec3 d, vec3 sun, float rain, float t) {
   float glint = pow(clamp(dot(gn, normalize(vec3(sun.x, 0.5, sun.z) + d*0.2)), 0.0, 1.0), 24.0);
   col += (sunCol*0.5 + bright*0.5)*glint*0.14*exp(-t0/1500.0);
 
-  return mix(air, col, cover);
+  col = mix(air, col, cover);
+  // cumulos esponjosos en la franja de aire junto al horizonte
+  if (d.y > 0.0 && d.y < 0.34) {
+    vec2 cq = normalize(d.xz + 0.00001)*7.0 + vec2(t*0.004, 0.0);
+    float ch = d.y*22.0;
+    float puff = 0.50*pzNoise(cq + vec2(0.0, ch*0.5)) + 0.30*pzNoise(cq*2.6 + vec2(ch, 3.0)) + 0.20*pzNoise(cq*6.1 + vec2(5.0, ch*2.3));
+    float shape = puff - 0.47 - abs(d.y - 0.085)*2.3;
+    float a = smoothstep(0.0, 0.07, shape)*(1.0 - 0.8*rain);
+    vec3 top = mix(vec3(1.02,1.02,1.04), vec3(1.12,0.70,0.52), gold);
+    vec3 low = mix(vec3(0.56,0.70,0.94), vec3(0.50,0.36,0.62), gold);
+    vec3 cloud = mix(low, top, smoothstep(0.0, 0.22, shape + (d.y - 0.085)*1.8))*(1.0 - 0.8*night);
+    col = mix(col, cloud, a*(1.0 - smoothstep(0.15, 0.85, night)));
+  }
+  return col;
 }
 #endif
 
