@@ -33,7 +33,7 @@ open(os.path.join(out, 'subpacks', 'normal', 'leer.txt'), 'w').write('Cielo norm
 shutil.copy('pescadito/pack_icon.png', out)
 shutil.copy('LICENSE', os.path.join(out, 'LICENSE.txt'))
 open(os.path.join(out, 'CREDITS.txt'), 'w').write('Port a Bedrock del shader Java SnyderX de MrSnyder12: galaxias, olas y brillos traducidos de su codigo.\nAdaptacion: Pescadito.\nTexturas de peces, renacuajo y champinaca: Mojang (bedrock-samples), solo con la marca de brillo.\nBase de mobs, objetos, lluvia, texturas de minerales y herramientas: Newb X Legacy de devendrn (MIT).\n')
-v = [1, 9, 0]
+v = [1, 10, 0]
 json.dump({
   'format_version': 2,
   'header': {'name': 'Newb x Sueno', 'description': 'Galaxias, auroras y flores que brillan. MB Loader.',

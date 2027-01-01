@@ -96,6 +96,15 @@ void main() {
         emit += tex*vec3(0.55,1.00,0.95)*(0.30 + 0.60*night);
       #endif
     }
+    // puntitos de colores fuera del agua: fijos y siempre encendidos (una sola consulta)
+    if (night > 0.3 && under < 0.5 && nether < 0.5 && n.y > 0.7) {
+      vec2 cell = wp.xz*1.5;
+      float h = pzHash(floor(cell) + floor(wp.y + 0.5)*13.7);
+      if (h > 0.955) {
+        vec3 hue = 0.55 + 0.45*cos(6.2831853*(vec3(0.0, 0.33, 0.67) + fract(h*91.0)));
+        emit += hue*night*smoothstep(0.13, 0.04, length(fract(cell) - 0.5))*1.2;
+      }
+    }
     // fondo marino: puntos de luz
     if (under > 0.5 && n.y > 0.7) {
       vec2 cell = floor(wp.xz*4.0);
