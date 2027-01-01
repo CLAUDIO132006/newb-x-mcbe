@@ -21,9 +21,6 @@ void main() {
     vec3 col;
     if (v_underwaterRainTimeDay.x < 0.5) {
       col = pzSky(dir, sun, v_underwaterRainTimeDay.y, t);
-      if (night > 0.5) {
-        col += pzMotes(ro, dir, 60.0, t, false)*night;
-      }
     } else {
       col = pzSeaColor(night, 0.7) + pzMotes(ro, dir, 40.0, t, true)*0.8;
     }

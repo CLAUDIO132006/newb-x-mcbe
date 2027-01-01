@@ -140,7 +140,7 @@ vec3 pzLiving(float mark, vec3 c, vec4 g) {
 }
 
 // agua: pendiente de las olas originales (6 capas). Numeros enteros para que no haya cortes entre chunks
-vec2 pzWaveSlope(vec2 pos, float t) {
+vec2 pzWaveSlope(vec2 pos, float t, int layers) {
   vec2 p = pos*0.3926991;
   p += vec2(sin(2.0*p.y + t*0.11), sin(3.0*p.x - t*0.09))*0.35;
   vec2 k[6];
@@ -153,6 +153,9 @@ vec2 pzWaveSlope(vec2 pos, float t) {
   vec2 g = vec2(0.0, 0.0);
   float a = 0.050;
   for (int i = 0; i < 4; i++) {
+    if (i >= layers) {
+      break;
+    }
     float ph = dot(p, k[i]) + t*(0.9 + 0.30*float(i));
     float s = sin(ph);
     g -= k[i]*0.3926991*a*cos(ph)*s/sqrt(s*s + 0.02);

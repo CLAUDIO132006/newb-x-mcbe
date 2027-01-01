@@ -70,16 +70,10 @@ void main() {
       // flores, hongos y corales: recortes sin tinte y de color vivo
       bool plain = abs(v_color1.r - v_color1.g) + abs(v_color1.g - v_color1.b) < 0.001;
       bool wood = tex.r > tex.g && tex.g > tex.b && tex.g > 0.5*tex.r && tex.g < 0.85*tex.r;
-      if (night > 0.0 && plain && !wood && sat > 0.55 && hi > 0.55) {
-        // misma formula de brillo que las flores del shader Java
-        float hue = pzNoise(wp.xz*0.23 + vec2(wp.y*0.10 + 11.0, 0.0))*2.2;
-        vec3 rb = 0.5 + 0.5*cos(6.2831853*(vec3(0.0, 0.67, 0.33) + hue));
-        vec3 lin = pow(tex, vec3_splat(2.2));
-        float top = max(lin.r, max(lin.g, lin.b));
-        vec3 tint = mix(rb*rb, lin/max(top, 0.02), smoothstep(0.25, 0.65, sat)*0.85);
-        float part = 1.0 - smoothstep(-0.01, 0.07, lin.g - max(lin.r, lin.b));
-        float pulse = 0.80 + 0.20*sin(t*1.1 + dot(floor(wp), vec3(1.7, 0.9, 2.3)));
-        living = tint*(0.12 + 1.1*top*top)*part*pulse*1.15*night;
+      if (plain && !wood && sat > 0.55 && hi > 0.55) {
+        float g = dot(tex, vec3(0.30,0.59,0.11));
+        vec3 vivid = clamp(mix(vec3_splat(g), tex, 1.7), 0.0, 1.0);
+        emit += vivid*(0.35 + 1.25*night);
       }
     #endif
     // destellos de colores en nieve de noche
@@ -135,10 +129,10 @@ void main() {
       vec3 lightDir = night > 0.5 ? -sun : sun;
       // olas: no se calculan en agua muy lejana, donde no se distinguen
       vec2 g = vec2(0.0, 0.0);
-      if (under > 0.5 || dist < 96.0) {
-        g = pzWaveSlope(v_refl.xz, t)/(1.0 + 0.04*dist);
+      if (under > 0.5 || dist < 64.0) {
+        g = pzWaveSlope(v_refl.xz, t, under > 0.5 ? 4 : 2)/(1.0 + 0.04*dist);
         if (under < 0.5) {
-          g *= smoothstep(96.0, 64.0, dist);
+          g *= smoothstep(64.0, 40.0, dist);
         }
       }
       if (n.y > 0.7 && under < 0.5) {
@@ -157,15 +151,13 @@ void main() {
         float s = max(dot(r, lightDir), 0.0);
         vec3 lightCol = mix(vec3(1.30,1.10,0.80), vec3(0.55,0.70,1.10), night);
         vec3 add = lightCol*pow(s, 120.0)*1.3;
-        vec3 sp = vec3(0.0, 0.0, 0.0);
-        if (dist < 60.0) {
-          sp = pzGlitter(v_refl.xz, dist, t);
-        }
-        add += sp*(0.35 + 1.6*s*s*s)*smoothstep(60.0, 25.0, dist);
-        add += sp*vec3(0.02, 0.22, 1.0)*0.5*night;
-        float noon = smoothstep(0.75, 0.95, sun.y);
-        if (noon > 0.0 && dist < 96.0) {
-          add += vec3(1.0, 0.99, 0.95)*pzSunSparks(v_refl.xz, v_position, t)*noon*1.4;
+        if (dist < 48.0) {
+          vec2 cell = v_refl.xz*2.0;
+          float h = pzHash(floor(cell) + 7.0);
+          if (h > 0.96) {
+            vec3 hue = mix(vec3(0.45,0.85,1.00), vec3(0.75,0.55,1.00), fract(h*137.0));
+            add += hue*smoothstep(0.16, 0.05, length(fract(cell) - 0.5))*smoothstep(48.0, 24.0, dist)*0.9;
+          }
         }
         add *= open*(1.0 - rain);
         diffuse.rgb += add;
@@ -211,7 +203,7 @@ void main() {
     diffuse.a = max(diffuse.a, 1.0 - T.g);
   }
   #ifndef TRANSPARENT
-    if (nether < 0.5 && (under > 0.5 || (night > 0.5 && v_fog.a < 0.9))) {
+    if (under > 0.5) {
       float open = 1.0;
       #ifndef SEASONS
         open = max(v_extra.y, under);
